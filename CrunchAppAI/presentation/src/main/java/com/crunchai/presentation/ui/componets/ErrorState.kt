@@ -17,8 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.crunchai.presentation.R
 
 /** Экран ошибки: значок, заголовок, пояснение и кнопка «Повторить». */
 @Composable
@@ -27,7 +30,7 @@ fun ErrorState(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().testTag("error_state"), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -44,14 +47,23 @@ fun ErrorState(
                     tint = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
-            Text("Не удалось загрузить", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(
+                stringResource(R.string.error_title),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("error_title"),
+            )
             Text(
                 message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            AppButton(text = "Повторить", onClick = onRetry)
+            AppButton(
+                text = stringResource(R.string.action_retry),
+                onClick = onRetry,
+                modifier = Modifier.testTag("retry"),
+            )
         }
     }
 }

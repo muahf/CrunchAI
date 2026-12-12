@@ -69,6 +69,9 @@ import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
 import com.crunchai.presentation.ui.components.TagKind
+import com.crunchai.presentation.permissions.HardwareAvailability
+import com.crunchai.presentation.permissions.PermissionStatus
+import com.crunchai.presentation.permissions.rememberRuntimePermission
 import com.crunchai.presentation.ui.theme.Space
 import com.example.crunchai.domain.model.FoodAnalysis
 import java.io.ByteArrayOutputStream
@@ -89,6 +92,12 @@ fun FoodAnalysisRoute(
 
     var pendingCaptureMode by remember { mutableStateOf(initialMode) }
     var showCameraDialog by remember { mutableStateOf(false) }
+    val hasCameraHardware = HardwareAvailability.hasCamera(context)
+    val cameraPermission =
+        rememberRuntimePermission(
+            permission = Manifest.permission.CAMERA,
+            requiredFeature = PackageManager.FEATURE_CAMERA_ANY,
+        )
 
     val cameraPreviewLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
@@ -107,26 +116,21 @@ fun FoodAnalysisRoute(
             }
         }
 
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            showCameraDialog = false
-            if (granted) {
-                cameraPreviewLauncher.launch(null)
-            } else {
-                galleryPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-        }
-
     fun startCapture(mode: FoodAnalysisMode) {
         pendingCaptureMode = mode
-        val hasPermission =
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        if (hasPermission) {
-            cameraPreviewLauncher.launch(null)
-        } else {
-            showCameraDialog = true
+        when {
+            !hasCameraHardware || cameraPermission.status == PermissionStatus.MissingHardware -> {
+                galleryPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            cameraPermission.status == PermissionStatus.Granted -> cameraPreviewLauncher.launch(null)
+            cameraPermission.status == PermissionStatus.PermanentlyDenied -> showCameraDialog = true
+            else -> showCameraDialog = true
         }
+    }
+
+    fun pickFromGallery(mode: FoodAnalysisMode) {
+        pendingCaptureMode = mode
+        galleryPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
     if (showCameraDialog) {
@@ -145,6 +149,10 @@ fun FoodAnalysisRoute(
         onModeChange = viewModel::onModeChange,
         onCaptureBowl = { startCapture(FoodAnalysisMode.BOWL) },
         onCaptureFeed = { startCapture(FoodAnalysisMode.LABEL) },
+        onPickFromGallery = {
+            val target = if (state.mode == FoodAnalysisMode.LABEL) FoodAnalysisMode.LABEL else FoodAnalysisMode.BOWL
+            pickFromGallery(target)
+        },
         onRetry = viewModel::retryLastAnalysis,
         onToggleDetails = viewModel::toggleErrorDetails,
     )
@@ -157,6 +165,7 @@ fun FoodAnalysisScreen(
     onModeChange: (FoodAnalysisMode) -> Unit,
     onCaptureBowl: () -> Unit,
     onCaptureFeed: () -> Unit,
+    onPickFromGallery: () -> Unit,
     onRetry: () -> Unit,
     onToggleDetails: () -> Unit,
 ) {
@@ -172,7 +181,6 @@ fun FoodAnalysisScreen(
                     .padding(inner)
                     .padding(horizontal = Space.s4),
         ) {
-            // Top bar: ← Фото
             Row(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -188,7 +196,6 @@ fun FoodAnalysisScreen(
             }
 
             when {
-                // Состояние 2: Загрузка («ИИ анализирует фото...»)
                 state.isAnalyzing -> {
                     AnalyzingContent(
                         photo =
@@ -200,7 +207,6 @@ fun FoodAnalysisScreen(
                     )
                 }
 
-                // Состояние 4: Ошибка сервера («Не удалось проанализировать фото»)
                 state.serverError != null -> {
                     ServerErrorContent(
                         message = state.serverError,
@@ -210,15 +216,14 @@ fun FoodAnalysisScreen(
                     )
                 }
 
-                // Состояние 3: Пустой экран («Фото ещё нет»)
                 !state.hasAnyPhotoForCurrentMode && state.bowlBeforePhoto == null && state.feedLabelPhoto == null -> {
                     EmptyPhotosContent(
                         onCaptureBowl = onCaptureBowl,
                         onCaptureFeed = onCaptureFeed,
+                        onPickFromGallery = onPickFromGallery,
                     )
                 }
 
-                // Состояние 1 и 5: Данные или Офлайн («Ожидает отправки»)
                 else -> {
                     ResultAndPhotosContent(
                         state = state,
@@ -227,6 +232,7 @@ fun FoodAnalysisScreen(
                         onCaptureMore = {
                             if (state.mode == FoodAnalysisMode.BOWL) onCaptureBowl() else onCaptureFeed()
                         },
+                        onPickFromGallery = onPickFromGallery,
                         onDone = onBack,
                     )
                 }
@@ -294,6 +300,7 @@ private fun AnalyzingContent(photo: PhotoSlot?) {
 private fun EmptyPhotosContent(
     onCaptureBowl: () -> Unit,
     onCaptureFeed: () -> Unit,
+    onPickFromGallery: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
@@ -352,6 +359,12 @@ private fun EmptyPhotosContent(
                         modifier = Modifier.size(18.dp),
                     )
                 },
+            )
+            AppButton(
+                text = "Выбрать из галереи",
+                onClick = onPickFromGallery,
+                modifier = Modifier.fillMaxWidth(),
+                type = ButtonType.Outline,
             )
         }
     }
@@ -426,6 +439,7 @@ private fun ResultAndPhotosContent(
     zone: ZoneId,
     onModeChange: (FoodAnalysisMode) -> Unit,
     onCaptureMore: () -> Unit,
+    onPickFromGallery: () -> Unit,
     onDone: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -437,20 +451,17 @@ private fun ResultAndPhotosContent(
             verticalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
             if (state.isOfflinePending) {
-                // Состояние 5: Нет интернета
                 AppBanner(
                     text = "Нет интернета. Фото сохранено, анализ начнётся при появлении сети.",
                     kind = BannerKind.Offline,
                 )
             } else {
-                // Переключатель «Миска / Корм»
                 ModeSegmentedSwitch(
                     selected = state.mode,
                     onSelect = onModeChange,
                 )
             }
 
-            // Превью фотографий
             if (state.mode == FoodAnalysisMode.BOWL) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -496,11 +507,14 @@ private fun ResultAndPhotosContent(
                     }
                 }
             } else {
-                // Карточка «Съедено ≈ X%»
                 val eaten = state.bowlResult?.eatenPercent
                 if (eaten != null) {
                     EatenPercentCard(percent = eaten)
-                } else if (state.mode == FoodAnalysisMode.BOWL && state.bowlBeforePhoto != null && state.bowlAfterPhoto == null) {
+                } else if (
+                    state.mode == FoodAnalysisMode.BOWL &&
+                    state.bowlBeforePhoto != null &&
+                    state.bowlAfterPhoto == null
+                ) {
                     ContentCard(Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier.padding(Space.s4),
@@ -508,7 +522,8 @@ private fun ResultAndPhotosContent(
                         ) {
                             Text("Фото «До» сохранено", style = MaterialTheme.typography.labelLarge)
                             Text(
-                                "Когда питомец поест, нажмите «Снять ещё», чтобы сфотографировать миску после еды.",
+                                "Когда питомец поест, нажмите «Снять ещё», " +
+                                    "чтобы сфотографировать миску после еды.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -516,7 +531,6 @@ private fun ResultAndPhotosContent(
                     }
                 }
 
-                // Карточка «Состав корма»
                 val feed = state.feedResult ?: state.currentResult
                 if (feed != null && (!feed.composition.isNullOrBlank() || feed.risks.isNotEmpty())) {
                     FeedCompositionCard(analysis = feed)
@@ -524,28 +538,38 @@ private fun ResultAndPhotosContent(
             }
         }
 
-        // Нижняя пара кнопок: «Снять ещё» + «Готово»
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = Space.s3),
-            horizontalArrangement = Arrangement.spacedBy(Space.s3),
+            verticalArrangement = Arrangement.spacedBy(Space.s2),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s3),
+            ) {
+                AppButton(
+                    text = "Снять ещё",
+                    onClick = onCaptureMore,
+                    type = ButtonType.Tonal,
+                    modifier = Modifier.weight(1f),
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.camera),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+                AppButton(
+                    text = "Готово",
+                    onClick = onDone,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             AppButton(
-                text = "Снять ещё",
-                onClick = onCaptureMore,
-                type = ButtonType.Tonal,
-                modifier = Modifier.weight(1f),
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.camera),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-            AppButton(
-                text = "Готово",
-                onClick = onDone,
-                modifier = Modifier.weight(1f),
+                text = "Выбрать из галереи",
+                onClick = onPickFromGallery,
+                type = ButtonType.Outline,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

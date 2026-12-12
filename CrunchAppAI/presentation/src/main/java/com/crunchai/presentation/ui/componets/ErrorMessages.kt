@@ -12,8 +12,10 @@ fun DomainError.toUserMessage(): String =
         DomainError.PairingKeyExpired -> "Срок действия ключа сопряжения истёк"
         DomainError.TooLarge -> "Слишком большой объём данных"
         DomainError.RateLimited -> "Слишком много запросов. Попробуйте позже"
-        DomainError.AiUnavailable -> "ИИ-сервис временно недоступен"
-        DomainError.Offline -> "Нет подключения к интернету и локальный кэш пуст"
-        is DomainError.Server -> message ?: "Ошибка сервера"
-        is DomainError.Unknown -> cause?.localizedMessage ?: "Неизвестная ошибка"
+        DomainError.AiUnavailable -> "ИИ-сервис временно недоступен. Нажмите «Повторить»."
+        DomainError.Offline -> "Нет интернета. Проверьте сеть и нажмите «Повторить»."
+        is DomainError.Server ->
+            message?.takeIf { it.isNotBlank() }
+                ?: "Сервер временно недоступен (ошибка 5xx). Нажмите «Повторить»."
+        is DomainError.Unknown -> cause?.localizedMessage ?: "Неизвестная ошибка. Нажмите «Повторить»."
     }

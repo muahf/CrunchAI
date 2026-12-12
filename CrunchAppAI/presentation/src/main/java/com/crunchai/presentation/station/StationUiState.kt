@@ -20,7 +20,7 @@ data class StationSoundEvent(
 
 data class StationUiState(
     val isModelLoading: Boolean = false,
-    val isListening: Boolean = true,
+    val isListening: Boolean = false,
     val isCharging: Boolean = true,
     val batteryPercent: Int = 87,
     val isOffline: Boolean = false,

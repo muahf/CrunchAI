@@ -1,5 +1,7 @@
 package com.crunchai.data.di
 
+import com.crunchai.data.notifications.SystemAlertNotifier
+import com.crunchai.data.work.WorkManagerSyncScheduler
 import com.crunchai.data.local.datastore.SessionPreferencesDataSource
 import com.crunchai.data.remote.interceptor.TokenProvider
 import com.crunchai.data.remote.network.AndroidNetworkMonitor
@@ -11,6 +13,8 @@ import com.crunchai.data.repository.OfflineFirstDiaryRepositoryImpl
 import com.crunchai.data.repository.RemoteEventSyncRepositoryImpl
 import com.crunchai.data.repository.RemoteFoodAnalysisRepositoryImpl
 import com.crunchai.data.repository.RemotePairingRepositoryImpl
+import com.example.crunchai.domain.port.AlertNotifier
+import com.example.crunchai.domain.port.BackgroundSyncScheduler
 import com.example.crunchai.domain.repository.AuthRepository
 import com.example.crunchai.domain.repository.DiaryRepository
 import com.example.crunchai.domain.repository.EventSyncRepository
@@ -62,4 +66,12 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun bindDiaryRepository(impl: OfflineFirstDiaryRepositoryImpl): DiaryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackgroundSyncScheduler(impl: WorkManagerSyncScheduler): BackgroundSyncScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindAlertNotifier(impl: SystemAlertNotifier): AlertNotifier
 }

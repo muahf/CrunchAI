@@ -2,8 +2,6 @@ package com.crunchai.presentation.station
 
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,9 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +51,9 @@ import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
 import com.crunchai.presentation.ui.components.TagKind
+import com.crunchai.presentation.permissions.HardwareAvailability
+import com.crunchai.presentation.permissions.PermissionStatus
+import com.crunchai.presentation.permissions.rememberRuntimePermission
 import com.crunchai.presentation.ui.theme.LocalThemeController
 import com.crunchai.presentation.ui.theme.Space
 import java.time.ZoneId
@@ -65,39 +66,55 @@ fun StationRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
-    var hasMicPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED,
+    val hasMicrophone = HardwareAvailability.hasMicrophone(context)
+    val micPermission =
+        rememberRuntimePermission(
+            permission = Manifest.permission.RECORD_AUDIO,
+            requiredFeature = PackageManager.FEATURE_MICROPHONE,
         )
-    }
-    var showPermissionDialog by remember { mutableStateOf(!hasMicPermission) }
+    var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
 
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            hasMicPermission = granted
-            showPermissionDialog = false
+    LaunchedEffect(hasMicrophone, micPermission.status) {
+        when {
+            !hasMicrophone || micPermission.status == PermissionStatus.MissingHardware -> {
+                showPermissionDialog = false
+                viewModel.onHardwareBlocked(context.getString(R.string.hardware_mic_missing))
+            }
+            micPermission.status == PermissionStatus.Granted -> {
+                showPermissionDialog = false
+                viewModel.onHardwareReady()
+            }
+            micPermission.status == PermissionStatus.PermanentlyDenied -> {
+                showPermissionDialog = true
+                viewModel.onHardwareBlocked(context.getString(R.string.permission_mic_permanent))
+            }
+            else -> {
+                showPermissionDialog = true
+                viewModel.onHardwareBlocked(context.getString(R.string.permission_mic_denied))
+            }
         }
-
-    LaunchedEffect(Unit) {
-        if (!hasMicPermission) {
-            showPermissionDialog = true
-        }
     }
 
-    if (showPermissionDialog && !hasMicPermission) {
+    if (showPermissionDialog && micPermission.status != PermissionStatus.Granted && hasMicrophone) {
         MicPermissionDialog(
-            onAllow = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+            permanentlyDenied = micPermission.status == PermissionStatus.PermanentlyDenied,
+            onAllow = {
+                if (micPermission.status == PermissionStatus.PermanentlyDenied) {
+                    micPermission.openSettings()
+                } else {
+                    micPermission.request()
+                }
+            },
             onDeny = { showPermissionDialog = false },
+            onOpenSettings = micPermission.openSettings,
         )
     }
 
     StationScreen(
         state = state,
-        hasMicPermission = hasMicPermission,
+        hasMicPermission = micPermission.status == PermissionStatus.Granted && hasMicrophone,
         onToggleListening = {
-            if (!hasMicPermission) {
+            if (micPermission.status != PermissionStatus.Granted) {
                 showPermissionDialog = true
             } else {
                 viewModel.toggleListening()
@@ -134,17 +151,17 @@ fun StationScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Станция",
+                    text = stringResource(R.string.station_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("station_title"),
                 )
                 LocalThemeController.current?.let { theme ->
                     IconButton(onClick = theme.toggle) {
-                        Icon(painterResource(R.drawable.ic_theme), contentDescription = "Сменить тему")
+                        Icon(painterResource(R.drawable.ic_theme), contentDescription = stringResource(R.string.cd_toggle_theme))
                     }
                 }
                 IconButton(onClick = onInfoClick) {
-                    Icon(Icons.Outlined.Info, contentDescription = "Сопряжение и информация")
+                    Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.cd_station_info))
                 }
             }
 
@@ -257,7 +274,7 @@ private fun ListeningStatusCard(
     val active = state.isListening && hasMicPermission
     val statusTitle =
         when {
-            !hasMicPermission -> "Нет доступа к микрофону"
+            !hasMicPermission -> stringResource(R.string.permission_mic_denied)
             active -> "Слушаю"
             else -> "Пауза"
         }
@@ -283,13 +300,17 @@ private fun ListeningStatusCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mic),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_microphone),
                         modifier = Modifier.size(22.dp),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(text = statusTitle, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        text = statusTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.testTag("mic_status"),
+                    )
                     Text(
                         text = powerText,
                         style = MaterialTheme.typography.bodySmall,
@@ -409,8 +430,10 @@ private fun StationEventRow(
 
 @Composable
 private fun MicPermissionDialog(
+    permanentlyDenied: Boolean,
     onAllow: () -> Unit,
     onDeny: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDeny,
@@ -434,14 +457,22 @@ private fun MicPermissionDialog(
         },
         title = {
             Text(
-                text = "Разрешить CrunchAI записывать аудио?",
+                text = if (permanentlyDenied) {
+                    stringResource(R.string.permission_denied_title)
+                } else {
+                    "Разрешить CrunchAI записывать аудио?"
+                },
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
             )
         },
         text = {
             Text(
-                text = "Нужно, чтобы распознавать звуки еды. Звук обрабатывается на телефоне и не уходит в интернет.",
+                text = if (permanentlyDenied) {
+                    stringResource(R.string.permission_mic_permanent)
+                } else {
+                    "Нужно, чтобы распознавать звуки еды. Звук обрабатывается на телефоне и не уходит в интернет."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -453,9 +484,13 @@ private fun MicPermissionDialog(
                 verticalArrangement = Arrangement.spacedBy(Space.s2),
             ) {
                 AppButton(
-                    text = "При использовании приложения",
-                    onClick = onAllow,
-                    modifier = Modifier.fillMaxWidth(),
+                    text = if (permanentlyDenied) {
+                        stringResource(R.string.action_open_settings)
+                    } else {
+                        "При использовании приложения"
+                    },
+                    onClick = if (permanentlyDenied) onOpenSettings else onAllow,
+                    modifier = Modifier.fillMaxWidth().testTag("permission_allow"),
                     type = ButtonType.Tonal,
                 )
                 AppButton(

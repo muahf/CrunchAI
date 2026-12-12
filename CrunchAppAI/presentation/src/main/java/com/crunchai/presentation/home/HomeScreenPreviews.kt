@@ -56,6 +56,7 @@ private fun PreviewHome(state: HomeUiState) =
             onNavigateToPairing = {},
             onNavigateToFoodAnalysis = {},
             onNavigateToPetProfile = {},
+            onNavigateToMonitor = {},
         )
     }
 

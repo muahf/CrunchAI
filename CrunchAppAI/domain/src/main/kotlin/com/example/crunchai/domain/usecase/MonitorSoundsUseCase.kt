@@ -8,8 +8,9 @@ import com.example.crunchai.domain.repository.SoundEventRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
 import java.util.UUID
+import javax.inject.Inject
 
-class MonitorSoundsUseCase(
+class MonitorSoundsUseCase @Inject constructor(
     private val recorder: AudioRecorder,
     private val classifier: SoundClassifier,
     private val repository: SoundEventRepository,

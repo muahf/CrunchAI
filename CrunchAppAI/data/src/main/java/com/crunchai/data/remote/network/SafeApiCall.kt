@@ -64,7 +64,10 @@ fun mapHttpException(e: HttpException): DomainError {
         e.code() == 413 -> DomainError.TooLarge
         e.code() == 429 -> DomainError.RateLimited
         e.code() == 502 -> DomainError.AiUnavailable
-        e.code() in 500..599 -> DomainError.Server(text)
+        e.code() in 500..599 ->
+            DomainError.Server(
+                text ?: "Сервер временно недоступен (ошибка ${e.code()}). Нажмите «Повторить».",
+            )
         else -> DomainError.Server(text ?: "Ошибка сервера: ${e.code()}")
     }
 }

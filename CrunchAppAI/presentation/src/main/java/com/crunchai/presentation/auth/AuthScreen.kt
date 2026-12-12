@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.crunchai.presentation.R
+import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
+import com.crunchai.presentation.adaptive.contentMaxWidth
+import com.crunchai.presentation.ui.components.AppButton
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -67,6 +73,7 @@ fun AuthScreen(
     onSubmit: () -> Unit,
 ) {
     val isSignUp = state.mode == AuthMode.SIGN_UP
+    val maxWidth = LocalWindowWidthSizeClass.current.contentMaxWidth
     Scaffold { padding ->
         Column(
             modifier =
@@ -74,28 +81,33 @@ fun AuthScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .padding(horizontal = 16.dp, vertical = 24.dp)
+                    .then(if (maxWidth == androidx.compose.ui.unit.Dp.Unspecified) Modifier else Modifier.widthIn(max = maxWidth))
+                    .testTag("auth_screen"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = if (isSignUp) "Создать аккаунт" else "Вход",
+                text = if (isSignUp) stringResource(R.string.auth_title_signup) else stringResource(R.string.auth_title_login),
                 style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.fillMaxWidth().testTag("auth_title"),
             )
             Text(
-                text = "Роль этого телефона",
+                text = stringResource(R.string.auth_role_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 FilterChip(
                     selected = state.role == DeviceRole.OBSERVER,
                     onClick = { onRoleChange(DeviceRole.OBSERVER) },
-                    label = { Text("Наблюдатель") },
+                    label = { Text(stringResource(R.string.auth_role_observer)) },
                 )
                 FilterChip(
                     selected = state.role == DeviceRole.STATION,
                     onClick = { onRoleChange(DeviceRole.STATION) },
-                    label = { Text("Станция") },
+                    label = { Text(stringResource(R.string.auth_role_station)) },
                 )
             }
 
@@ -118,7 +130,13 @@ fun AuthScreen(
                     text = it,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag("formError"),
+                    modifier = Modifier.fillMaxWidth().testTag("formError"),
+                )
+                AppButton(
+                    text = stringResource(R.string.action_retry),
+                    onClick = onSubmit,
+                    modifier = Modifier.fillMaxWidth().testTag("retry"),
+                    enabled = !state.isLoading,
                 )
             }
 

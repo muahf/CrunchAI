@@ -7,7 +7,25 @@ import java.time.Instant
 data class PhotoSlot(
     val bytes: ByteArray,
     val capturedAt: Instant,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as PhotoSlot
+
+        if (!bytes.contentEquals(other.bytes)) return false
+        if (capturedAt != other.capturedAt) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = bytes.contentHashCode()
+        result = 31 * result + capturedAt.hashCode()
+        return result
+    }
+}
 
 data class FoodAnalysisUiState(
     val mode: FoodAnalysisMode = FoodAnalysisMode.BOWL,

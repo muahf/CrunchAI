@@ -4,8 +4,10 @@ import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.SyncReport
 import com.example.crunchai.domain.repository.EventSyncRepository
 import com.example.crunchai.domain.repository.SoundEventRepository
+import javax.inject.Inject
 
-class SyncPendingEventsUseCase(
+class SyncPendingEventsUseCase @Inject
+constructor(
     private val localRepository: SoundEventRepository,
     private val syncRepository: EventSyncRepository,
 ) {

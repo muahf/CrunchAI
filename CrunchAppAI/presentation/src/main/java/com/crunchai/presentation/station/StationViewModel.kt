@@ -2,10 +2,13 @@ package com.crunchai.presentation.station
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crunchai.presentation.common.toUserMessage
 import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.SoundEvent
 import com.example.crunchai.domain.model.SoundType
+import com.example.crunchai.domain.port.AlertNotifier
+import com.example.crunchai.domain.port.BackgroundSyncScheduler
 import com.example.crunchai.domain.usecase.MonitorSoundsUseCase
 import com.example.crunchai.domain.usecase.SyncPendingEventsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,12 +23,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.random.Random
 
+/** Экран станции: запись звука, локальная классификация и отправка событий. */
 @HiltViewModel
 class StationViewModel
     @Inject
     constructor(
         private val monitorSoundsUseCase: MonitorSoundsUseCase,
         private val syncPendingEventsUseCase: SyncPendingEventsUseCase,
+        private val syncScheduler: BackgroundSyncScheduler,
+        private val alertNotifier: AlertNotifier,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(StationUiState(isModelLoading = true))
         val uiState: StateFlow<StationUiState> = _uiState.asStateFlow()
@@ -33,8 +39,10 @@ class StationViewModel
         private var monitorJob: Job? = null
         private var syncJob: Job? = null
         private var waveformJob: Job? = null
+        private var hardwareAllowed: Boolean = true
 
         init {
+            syncScheduler.ensurePeriodic()
             startYamnet()
         }
 
@@ -45,12 +53,14 @@ class StationViewModel
                 _uiState.update {
                     it.copy(
                         isModelLoading = false,
-                        isListening = true,
+                        isListening = hardwareAllowed,
                     )
                 }
                 startWaveformAnimation()
-                startSoundMonitoring()
-                syncPendingEvents()
+                if (hardwareAllowed) {
+                    startSoundMonitoring()
+                    syncPendingEvents()
+                }
             }
         }
 
@@ -76,8 +86,35 @@ class StationViewModel
                                 )
                             }
                             syncPendingEvents()
+                            if (domainEvent.type == SoundType.COUGH) {
+                                alertNotifier.notifySound(
+                                    type = SoundType.COUGH,
+                                    title = "Кашель у питомца",
+                                    body = "Уверенность ${domainEvent.confidence}. Проверьте питомца.",
+                                )
+                            }
                         }
                 }
+        }
+
+        /** Нет микрофона или отказано в разрешении: не слушаем и не падаем. */
+        fun onHardwareBlocked(message: String) {
+            hardwareAllowed = false
+            monitorJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    isListening = false,
+                    syncError = message,
+                    waveformBars = List(24) { 0.12f },
+                )
+            }
+        }
+
+        fun onHardwareReady() {
+            hardwareAllowed = true
+            _uiState.update { it.copy(syncError = null) }
+            if (_uiState.value.isModelLoading || _uiState.value.isListening) return
+            toggleListeningTo(true)
         }
 
         private fun syncPendingEvents() {
@@ -109,8 +146,7 @@ class StationViewModel
                                     _uiState.update { state ->
                                         state.copy(
                                             isOffline = false,
-                                            syncError =
-                                                "Не удалось отправить события на сервер. Ждут отправки: ${state.pendingEventsCount}.",
+                                            syncError = result.error.toUserMessage(),
                                         )
                                     }
                             }
@@ -137,7 +173,10 @@ class StationViewModel
         }
 
         fun toggleListening() {
-            val nextListening = !_uiState.value.isListening
+            toggleListeningTo(!_uiState.value.isListening)
+        }
+
+        private fun toggleListeningTo(nextListening: Boolean) {
             _uiState.update { state ->
                 state.copy(
                     isListening = nextListening,
@@ -147,6 +186,7 @@ class StationViewModel
             if (nextListening) {
                 startSoundMonitoring()
                 syncPendingEvents()
+                syncScheduler.enqueueNow()
             } else {
                 monitorJob?.cancel()
             }
@@ -154,6 +194,7 @@ class StationViewModel
 
         fun onRetrySync() {
             syncPendingEvents()
+            syncScheduler.enqueueNow()
         }
 
         private fun SoundEvent.toStationUiEvent(): StationSoundEvent {

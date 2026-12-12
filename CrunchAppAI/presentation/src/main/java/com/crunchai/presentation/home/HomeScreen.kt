@@ -26,11 +26,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
+import com.crunchai.presentation.adaptive.usesTwoPane
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
@@ -91,6 +96,7 @@ fun HomeScreen(
     val content = state.contentState as? HomeContentState.Content
     val meals = content?.meals.orEmpty().sortedByDescending { it.startedAt }
     val lastAnomaly = content?.anomalies.orEmpty().maxByOrNull { it.startedAt }
+    val twoPane = LocalWindowWidthSizeClass.current.usesTwoPane
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -116,13 +122,13 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Главная",
+                    text = stringResource(R.string.home_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("home_title"),
                 )
                 LocalThemeController.current?.let { theme ->
                     IconButton(onClick = theme.toggle) {
-                        Icon(painterResource(R.drawable.ic_theme), contentDescription = "Сменить тему")
+                        Icon(painterResource(R.drawable.ic_theme), contentDescription = stringResource(R.string.cd_toggle_theme))
                     }
                 }
                 Box(
@@ -137,13 +143,13 @@ fun HomeScreen(
                         showDefaultIcon = false,
                     )
                 }
-                IconButton(onClick = { /* оповещения: практика про push */ }) {
-                    Icon(painterResource(R.drawable.bell), contentDescription = "Оповещения")
+                IconButton(onClick = { }) {
+                    Icon(painterResource(R.drawable.bell), contentDescription = stringResource(R.string.cd_notifications))
                 }
                 IconButton(onClick = onNavigateToPairing) {
                     Icon(
                         painter = painterResource(R.drawable.ic_qr),
-                        contentDescription = "Сканировать QR-код",
+                        contentDescription = stringResource(R.string.cd_scan_qr),
                     )
                 }
             }
@@ -163,6 +169,58 @@ fun HomeScreen(
                     )
 
                 else ->
+                    if (twoPane) {
+                        Row(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).testTag("home_pane_primary"),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                state.offlineSince?.let { since ->
+                                    item {
+                                        AppBanner(
+                                            text = "Нет интернета. Показаны данные на ${formatTime(since, zone)}.",
+                                            kind = BannerKind.Offline,
+                                        )
+                                    }
+                                }
+                                item {
+                                    PetCard(
+                                        state.pet,
+                                        offline = state.offlineSince != null,
+                                        onClick = onNavigateToPetProfile,
+                                    )
+                                }
+                                if (lastAnomaly != null) {
+                                    item { AnomalyBanner(lastAnomaly, zone) }
+                                }
+                                item { StatsRow(meals, zone) }
+                            }
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).testTag("home_pane_secondary"),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                item {
+                                    Text(
+                                        "Последние приёмы пищи",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                                if (meals.isEmpty()) {
+                                    item {
+                                        Text(
+                                            "Приёмов пищи пока нет",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                } else {
+                                    items(meals.take(8), key = { "m_${it.id}" }) { MealRow(it, zone) }
+                                }
+                            }
+                        }
+                    } else
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
