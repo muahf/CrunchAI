@@ -23,51 +23,20 @@ STATE_FILE = os.path.join(BASE_DIR, "meals_state.json")
 AUDIO_DIR = os.path.join(BASE_DIR, "audio_clips")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
+
 def now_iso_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-DEFAULT_MEALS = [
-    {
-        "id": "m1",
-        "started_at": now_iso_utc(),
-        "duration": 240,
-        "calm_index": 9,
-    },
-    {
-        "id": "m2",
-        "started_at": now_iso_utc(),
-        "duration": 360,
-        "calm_index": 8,
-    },
-]
 
-DEFAULT_EVENTS = [
-    {
-        "id": "ev-1",
-        "type": "chew",
-        "confidence": 0.94,
-        "started_at": now_iso_utc(),
-        "duration": 18,
-        "ai_summary": "Спокойное ровное жевание корма без спешки, признаков дискомфорта нет.",
-        "audio_url": "https://s-ul.eu/files/crunchai/sample-chew.wav",
-    },
-    {
-        "id": "ev-2",
-        "type": "cough",
-        "confidence": 0.88,
-        "started_at": now_iso_utc(),
-        "duration": 6,
-        "ai_summary": "Зафиксирован короткий кашлевой звук; стоит понаблюдать за частотой эпизодов.",
-        "audio_url": "https://s-ul.eu/files/crunchai/sample-cough.wav",
-    },
-]
+DEFAULT_MEALS = []
+
+DEFAULT_EVENTS = []
 
 
 def _make_sample_wav(path: str, freq_hz: float = 440.0, seconds: float = 1.5) -> None:
     if os.path.exists(path):
         return
     import math
-    import struct
     import wave
 
     sample_rate = 16000
@@ -107,10 +76,6 @@ def save_meals(meals: list[dict]) -> None:
             json.dump(meals, f, ensure_ascii=False, indent=2)
     except OSError as e:
         print(f"[WARN] Не удалось сохранить {STATE_FILE}: {e}")
-
-
-def now_iso_utc() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def run_ai_sound_analysis(event_type: str, duration: int, confidence: float, byte_len: int = 0) -> dict:
@@ -155,13 +120,20 @@ def run_ai_sound_analysis(event_type: str, duration: int, confidence: float, byt
     }
 
 
-MEALS_STORE: list[dict] = load_meals()
-EVENTS_STORE: list[dict] = list(DEFAULT_EVENTS)
+if os.path.exists(STATE_FILE):
+    try:
+        os.remove(STATE_FILE)
+    except OSError:
+        pass
+
+MEALS_STORE: list[dict] = []
+EVENTS_STORE: list[dict] = []
+USERS_STORE: dict[str, str] = {"owner@example.com": "12345678"}
 ACTIVE_SESSION: dict = {
-    "station_online": True,
+    "station_online": False,
     "station_name": "Станция Кухня",
-    "pairing_key": "ABC-123",
-    "latest_event": DEFAULT_EVENTS[-1],
+    "pairing_key": None,
+    "latest_event": None,
 }
 
 # Последние ~1 с PCM (два фрагмента по 0,5 с). Сырой multipart в live.wav не пишем: без RIFF это шипение.
@@ -390,15 +362,6 @@ class MockApiHandler(BaseHTTPRequestHandler):
                 for ev in reversed(EVENTS_STORE)
                 if ev.get("type") in ("cough", "bark", "other")
             ]
-            if not anomalies:
-                anomalies = [
-                    {
-                        "id": "a1",
-                        "type": "cough",
-                        "started_at": "2026-11-24T09:15:00Z",
-                        "duration": 6,
-                    }
-                ]
             self._send_json({
                 "items": anomalies,
                 "next_cursor": None,
@@ -413,6 +376,24 @@ class MockApiHandler(BaseHTTPRequestHandler):
                 },
                 "latest_event": ACTIVE_SESSION["latest_event"],
                 "items": list(reversed(EVENTS_STORE)),
+            })
+        elif path.endswith("/api/v1/sounds"):
+            items = [
+                {
+                    "id": ev["id"],
+                    "type": ev["type"],
+                    "confidence": ev["confidence"],
+                    "started_at": ev["started_at"],
+                    "duration": ev["duration"],
+                    "audio_url": ev.get("audio_url"),
+                    "ai_summary": ev.get("ai_summary"),
+                }
+                for ev in reversed(EVENTS_STORE)
+            ]
+            self._send_json({
+                "items": items[:30],
+                "next_cursor": None,
+                "has_more": len(items) > 30,
             })
         elif path.endswith("/api/v1/live/status"):
             self._send_json(_live_status_body(), extra_headers={"Cache-Control": "no-store"})
@@ -449,28 +430,66 @@ class MockApiHandler(BaseHTTPRequestHandler):
             raw_bytes = b""
             body = self._read_json_body()
 
-        if path.endswith("/api/v1/auth/login") or path.endswith("/api/v1/auth/signup"):
-            email = body.get("email") or "owner@example.com"
+        if path.endswith("/api/v1/auth/signup"):
+            email = (body.get("email") or "").strip().lower()
+            password = body.get("password") or ""
             role = (body.get("role") or "observer").lower()
             if role not in ("station", "observer"):
                 role = "observer"
             device_name = body.get("device_name") or ("Станция Кухня" if role == "station" else "Наблюдатель")
 
+            if not email or not password:
+                self._send_json({"error": {"code": "validation_error", "message": "Введите email и пароль"}}, 400)
+                return
+
+            if email in USERS_STORE:
+                self._send_json({"error": {"code": "conflict", "message": "Аккаунт с таким email уже существует. Войдите"}}, 409)
+                return
+
+            USERS_STORE[email] = password
+            MEALS_STORE.clear()
+            EVENTS_STORE.clear()
+            if os.path.exists(STATE_FILE):
+                try:
+                    os.remove(STATE_FILE)
+                except OSError:
+                    pass
+
+            user_id = f"user-{uuid.uuid4().hex[:6]}"
+            device_id = f"dev-{uuid.uuid4().hex[:6]}"
             if role == "station":
                 ACTIVE_SESSION["station_online"] = True
                 ACTIVE_SESSION["station_name"] = device_name
 
             self._send_json({
-                "user": {
-                    "id": "user-1",
-                    "email": email,
-                },
-                "device": {
-                    "id": "dev-1" if role == "observer" else "station-1",
-                    "role": role,
-                    "name": device_name,
-                },
-                "token": "mock-jwt-token-12345",
+                "user": {"id": user_id, "email": email},
+                "device": {"id": device_id, "role": role, "name": device_name},
+                "token": f"mock-token-{user_id}",
+                "expires_in": 3600,
+            }, 201)
+
+        elif path.endswith("/api/v1/auth/login"):
+            email = (body.get("email") or "").strip().lower()
+            password = body.get("password") or ""
+            role = (body.get("role") or "observer").lower()
+            if role not in ("station", "observer"):
+                role = "observer"
+            device_name = body.get("device_name") or ("Станция Кухня" if role == "station" else "Наблюдатель")
+
+            if email not in USERS_STORE or USERS_STORE[email] != password:
+                self._send_json({"error": {"code": "invalid_credentials", "message": "Неверный email или пароль"}}, 401)
+                return
+
+            user_id = f"user-{hashlib.md5(email.encode()).hexdigest()[:6]}"
+            device_id = f"dev-{uuid.uuid4().hex[:6]}"
+            if role == "station":
+                ACTIVE_SESSION["station_online"] = True
+                ACTIVE_SESSION["station_name"] = device_name
+
+            self._send_json({
+                "user": {"id": user_id, "email": email},
+                "device": {"id": device_id, "role": role, "name": device_name},
+                "token": f"mock-token-{user_id}",
                 "expires_in": 3600,
             })
         elif path.endswith("/api/v1/meals"):
@@ -485,9 +504,12 @@ class MockApiHandler(BaseHTTPRequestHandler):
             self._send_json(meal, 201)
         elif path.endswith("/api/v1/pairing/sessions"):
             ACTIVE_SESSION["station_online"] = True
+            key = f"{uuid.uuid4().hex[:3].upper()}-{uuid.uuid4().hex[3:6].upper()}"
+            ACTIVE_SESSION["pairing_key"] = key
+            expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
             self._send_json({
-                "key": ACTIVE_SESSION["pairing_key"],
-                "expires_at": "2026-12-31T23:59:59Z",
+                "key": key,
+                "expires_at": expires,
             })
         elif path.endswith("/api/v1/pairing/confirm"):
             ACTIVE_SESSION["station_online"] = True
@@ -520,6 +542,16 @@ class MockApiHandler(BaseHTTPRequestHandler):
                     }
                     EVENTS_STORE.append(record)
                     ACTIVE_SESSION["latest_event"] = record
+                    if ev_type in ("chew", "lap"):
+                        meal_entry = {
+                            "id": f"m-{ev_id}",
+                            "started_at": started_at,
+                            "duration": duration,
+                            "calm_index": ai["calm_index"],
+                            "ai_summary": ai["summary"],
+                        }
+                        MEALS_STORE.append(meal_entry)
+                        save_meals(MEALS_STORE)
                     accepted += 1
             self._send_json({
                 "accepted": accepted,

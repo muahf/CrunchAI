@@ -165,6 +165,12 @@ fun StationScreen(
                     }
                 }
                 IconButton(onClick = onInfoClick) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_qr),
+                        contentDescription = "Показать QR-код привязки",
+                    )
+                }
+                IconButton(onClick = onInfoClick) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.cd_station_info))
                 }
             }

@@ -19,7 +19,6 @@ import com.crunchai.presentation.home.HomeViewModel
 import com.crunchai.presentation.monitor.MonitorRoute
 import com.crunchai.presentation.pairing.PairingRoute
 import com.crunchai.presentation.pet.PetProfileRoute
-import com.crunchai.presentation.splash.SplashScreen
 import com.crunchai.presentation.station.StationRoute
 import com.example.crunchai.domain.model.DeviceRole
 
@@ -30,18 +29,9 @@ fun CrunchNavGraph(
 ) {
     NavHost(
         navController = navController,
-        startDestination = CrunchDestination.Splash,
+        startDestination = CrunchDestination.Auth,
         modifier = modifier,
     ) {
-        composable<CrunchDestination.Splash> {
-            SplashScreen(
-                onSplashFinished = {
-                    navController.navigate(CrunchDestination.Auth) {
-                        popUpTo(CrunchDestination.Splash) { inclusive = true }
-                    }
-                },
-            )
-        }
         composable<CrunchDestination.Home> { backStackEntry ->
             val homeViewModel: HomeViewModel = hiltViewModel(backStackEntry)
             val pairedFlag by backStackEntry.savedStateHandle
@@ -97,12 +87,15 @@ fun CrunchNavGraph(
                 role = args.role,
                 onBack = { navController.popBackStack() },
                 onPairedDone = {
-                    runCatching {
+                    val hasHome = runCatching { navController.getBackStackEntry<CrunchDestination.Home>() }.isSuccess
+                    if (hasHome) {
                         navController.getBackStackEntry<CrunchDestination.Home>()
                             .savedStateHandle["station_paired"] = true
-                    }
-                    navController.navigate(CrunchDestination.Home) {
-                        popUpTo(CrunchDestination.Home) { inclusive = true }
+                        navController.popBackStack(CrunchDestination.Home, inclusive = false)
+                    } else {
+                        navController.navigate(CrunchDestination.Home) {
+                            popUpTo(CrunchDestination.Auth) { inclusive = true }
+                        }
                     }
                 },
             )
@@ -139,11 +132,11 @@ fun CrunchNavGraph(
 
         composable<CrunchDestination.Auth> {
             AuthRoute(
-                onAuthenticated = { role, isNewRegistration ->
+                onAuthenticated = { role, isNewUser ->
                     val destination: CrunchDestination =
                         when {
-                            isNewRegistration && role == DeviceRole.OBSERVER -> CrunchDestination.PetProfile
                             role == DeviceRole.STATION -> CrunchDestination.Station
+                            isNewUser -> CrunchDestination.PetProfile
                             else -> CrunchDestination.Home
                         }
                     navController.navigate(destination) {

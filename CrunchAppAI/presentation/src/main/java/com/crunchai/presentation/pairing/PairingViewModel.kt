@@ -57,13 +57,16 @@ class PairingViewModel
                 when (val result = generatePairKey()) {
                     is DomainResult.Success -> {
                         val session = result.value
-                        val expires = session.expiresAt ?: Instant.now().plusSeconds(600)
+                        val rawExpires = session.expiresAt
+                        val maxExpiresAt = Instant.now().plusSeconds(600)
+                        val expires = if (rawExpires == null || rawExpires.isAfter(maxExpiresAt)) maxExpiresAt else rawExpires
+                        val remainingMins = (Duration.between(Instant.now(), expires).seconds / 60).toInt().coerceIn(1, 10)
                         _state.update {
                             it.copy(
                                 isCreatingKey = false,
                                 pairKey = session.key,
                                 expiresAt = expires,
-                                remainingMinutes = 10,
+                                remainingMinutes = remainingMins,
                                 isKeyExpired = false,
                             )
                         }

@@ -12,7 +12,7 @@ data class HomeUiState(
     val userEmail: String? = null,
     val contentState: HomeContentState = HomeContentState.Loading,
     val offlineSince: Instant? = null,
-    val isStationPaired: Boolean = true,
+    val isStationPaired: Boolean = false,
 )
 
 sealed interface HomeContentState {

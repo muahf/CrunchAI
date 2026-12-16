@@ -60,7 +60,7 @@ class PetProfileViewModelTest {
             assertEquals("pet-42", firstUi.petId)
             assertEquals("Барсик", firstUi.name)
             assertEquals(Species.CAT, firstUi.species)
-            assertEquals("2", firstUi.ageYearsInput)
+            assertEquals("2", firstUi.ageInput)
             assertEquals("4.5", firstUi.weightKgInput)
             assertEquals(5, firstUi.bodyScore)
 

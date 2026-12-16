@@ -16,6 +16,9 @@ interface SoundEventDao {
 
     @Query("UPDATE sound_events SET syncStatus = 'SENT' WHERE id IN (:ids)")
     suspend fun markSent(ids: List<String>)
+
+    @Query("DELETE FROM sound_events")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -25,6 +28,9 @@ interface PetDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPet(pet: PetEntity)
+
+    @Query("DELETE FROM pets")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -40,4 +46,10 @@ interface DiaryCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAnomalies(anomalies: List<AnomalyEntity>)
+
+    @Query("DELETE FROM cached_meals")
+    suspend fun clearMeals()
+
+    @Query("DELETE FROM cached_anomalies")
+    suspend fun clearAnomalies()
 }

@@ -2,11 +2,14 @@ package com.crunchai.presentation.pet
 
 import com.example.crunchai.domain.model.Species
 
+enum class AgeUnit { YEARS, MONTHS }
+
 data class PetProfileUiState(
     val petId: String? = null,
     val name: String = "",
     val species: Species? = null,
-    val ageYearsInput: String = "",
+    val ageInput: String = "",
+    val ageUnit: AgeUnit = AgeUnit.YEARS,
     val weightKgInput: String = "",
     val bodyScore: Int? = null,
     val photoUri: String? = null,

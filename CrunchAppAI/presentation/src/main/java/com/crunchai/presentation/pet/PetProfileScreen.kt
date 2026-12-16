@@ -1,4 +1,5 @@
 package com.crunchai.presentation.pet
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,6 +82,7 @@ fun PetProfileRoute(
         onNameChange = viewModel::onNameChange,
         onSpeciesChange = viewModel::onSpeciesChange,
         onAgeChange = viewModel::onAgeChange,
+        onAgeUnitChange = viewModel::onAgeUnitChange,
         onWeightChange = viewModel::onWeightChange,
         onBodyScoreChange = viewModel::onBodyScoreChange,
         onSave = viewModel::save,
@@ -96,6 +98,7 @@ fun PetProfileScreen(
     onNameChange: (String) -> Unit,
     onSpeciesChange: (Species) -> Unit,
     onAgeChange: (String) -> Unit,
+    onAgeUnitChange: (AgeUnit) -> Unit,
     onWeightChange: (String) -> Unit,
     onBodyScoreChange: (Int) -> Unit,
     onSave: () -> Unit,
@@ -271,29 +274,43 @@ fun PetProfileScreen(
                         )
                     }
                 }
-                // Два поля в ряд: «Возраст» и «Вес»
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.s3),
-                ) {
-                    AppTextField(
-                        value = state.ageYearsInput,
-                        onValueChange = onAgeChange,
-                        label = "Возраст",
-                        placeholder = "Лет",
-                        enabled = enabled,
-                        errorText = state.fieldErrors["ageMonths"],
-                        modifier = Modifier.weight(1f),
-                    )
-                    AppTextField(
-                        value = state.weightKgInput,
-                        onValueChange = onWeightChange,
-                        label = "Вес",
-                        placeholder = "кг",
-                        enabled = enabled,
-                        errorText = state.fieldErrors["weightKg"],
-                        modifier = Modifier.weight(1f),
-                    )
+                // Переключатель «Лет» / «Мес» + поля «Возраст» и «Вес»
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+                        AppChip(
+                            text = "Лет",
+                            selected = state.ageUnit == AgeUnit.YEARS,
+                            onClick = { if (enabled) onAgeUnitChange(AgeUnit.YEARS) },
+                        )
+                        AppChip(
+                            text = "Мес",
+                            selected = state.ageUnit == AgeUnit.MONTHS,
+                            onClick = { if (enabled) onAgeUnitChange(AgeUnit.MONTHS) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s3),
+                    ) {
+                        AppTextField(
+                            value = state.ageInput,
+                            onValueChange = onAgeChange,
+                            label = "Возраст",
+                            placeholder = if (state.ageUnit == AgeUnit.MONTHS) "Месяцев" else "Лет",
+                            enabled = enabled,
+                            errorText = state.fieldErrors["ageMonths"],
+                            modifier = Modifier.weight(1f),
+                        )
+                        AppTextField(
+                            value = state.weightKgInput,
+                            onValueChange = onWeightChange,
+                            label = "Вес",
+                            placeholder = "кг",
+                            enabled = enabled,
+                            errorText = state.fieldErrors["weightKg"],
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 // Секция «Упитанность (1–9)»
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
