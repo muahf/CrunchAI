@@ -1,0 +1,39 @@
+name: Android release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release-apk:
+    name: Signed release APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: CrunchAppAI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Подпись релиза из секретов
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          mkdir -p keystore
+          echo "$KEYSTORE_BASE64" | base64 -d > keystore/crunchai-release.jks
+          printf 'storeFile=keystore/crunchai-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+      - name: Сборка подписанного APK
+        run: chmod +x gradlew && ./gradlew :app:assembleRelease
+      - name: Публикация GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CrunchAppAI/app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true

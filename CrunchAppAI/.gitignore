@@ -1,0 +1,30 @@
+# Секретный ключ Firebase
+secret/
+
+# Переменные окружения
+.env
+
+# Python / Firebase
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+firestore-debug.log
+
+# Android (работает и в корне, и внутри CrunchAppAI/)
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+keystore.properties
+keystore/
+*.jks
+*.keystore

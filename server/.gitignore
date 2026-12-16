@@ -65,5 +65,8 @@ node_modules/
 # dotenv environment variables file
 .env
 
+# Живые wav и клипы Радионяни
+media/
+
 # dataconnect generated files
 .dataconnect

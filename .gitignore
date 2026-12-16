@@ -4,8 +4,30 @@ secret/
 # Переменные окружения
 .env
 
-# Python
+# Python / Firebase
 __pycache__/
 *.pyc
 venv/
 .venv/
+.pytest_cache/
+firestore-debug.log
+*-debug.log
+firebase-debug.log*
+firestore-debug.log*
+uvicorn.log
+# Android (работает и в корне, и внутри CrunchAppAI/)
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+keystore.properties
+keystore/
+*.jks
+*.keystore
