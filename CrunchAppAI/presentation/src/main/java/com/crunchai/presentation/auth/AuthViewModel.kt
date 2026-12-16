@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crunchai.presentation.common.toUserMessage
 import com.example.crunchai.domain.common.DomainError
+import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.DeviceRole
 import com.example.crunchai.domain.usecase.LogInUseCase
 import com.example.crunchai.domain.usecase.SignUpUseCase
@@ -49,15 +50,18 @@ class AuthViewModel
             if (s.isLoading) return
             _state.update { it.copy(isLoading = true, fieldErrors = emptyMap(), formError = null) }
             viewModelScope.launch {
-                kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                val result =
                     if (s.mode == AuthMode.LOG_IN) {
                         logIn(s.email, s.password, s.role, deviceName)
                     } else {
                         signUp(s.email, s.password, s.repeatPassword, s.role, deviceName)
                     }
+                when (result) {
+                    is DomainResult.Success ->
+                        _state.update { it.copy(isLoading = false, isAuthenticated = true) }
+                    is DomainResult.Failure ->
+                        _state.update { it.withError(result.error, s.mode) }
                 }
-                // Автоматический вход без бесконечного ожидания сети / ngrok
-                _state.update { it.copy(isLoading = false, isAuthenticated = true) }
             }
         }
 

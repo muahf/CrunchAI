@@ -1281,7 +1281,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"events\": [\n    {\n      \"id\": \"{{$guid}}\",\n      \"type\": \"meow\",\n      \"confidence\": 0.9,\n      \"started_at\": \"{{now_iso}}\",\n      \"duration\": 4\n    }\n  ]\n}"
+              "raw": "{\n  \"events\": [\n    {\n      \"id\": \"{{$guid}}\",\n      \"type\": \"not_a_sound\",\n      \"confidence\": 0.9,\n      \"started_at\": \"{{now_iso}}\",\n      \"duration\": 4\n    }\n  ]\n}"
             }
           }
         },

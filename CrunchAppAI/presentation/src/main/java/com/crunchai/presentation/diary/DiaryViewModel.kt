@@ -2,10 +2,11 @@ package com.crunchai.presentation.diary
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crunchai.presentation.common.toUserMessage
+import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
-import com.example.crunchai.domain.model.Anomaly
+import com.example.crunchai.domain.model.AnomalyType
 import com.example.crunchai.domain.model.DiaryPeriod
-import com.example.crunchai.domain.model.Meal
 import com.example.crunchai.domain.model.SoundType
 import com.example.crunchai.domain.usecase.GetDiaryUseCase
 import com.example.crunchai.domain.usecase.ListRecentSoundsUseCase
@@ -68,19 +69,14 @@ class DiaryViewModel
         }
 
         private fun load(period: DiaryPeriod) {
-            val fallback = defaultMockDiary(period)
             _state.update {
                 it.copy(
                     period = period,
-                    isLoading = false,
+                    isLoading = true,
                     isOfflineBannerVisible = false,
                     errorMessage = null,
                     errorDetails = null,
                     showErrorDetails = false,
-                    meals = fallback.meals,
-                    anomalies = fallback.anomalies,
-                    days = fallback.days,
-                    averageCalmIndex = fallback.averageCalmIndex,
                 )
             }
 
@@ -89,53 +85,35 @@ class DiaryViewModel
                     is DomainResult.Success -> {
                         val diary = result.value
                         refreshEverydaySounds()
-                        if (diary.meals.isNotEmpty() || diary.anomalies.isNotEmpty()) {
-                            _state.update {
-                                it.copy(
-                                    period = diary.period,
-                                    isLoading = false,
-                                    isOfflineBannerVisible = false,
-                                    errorMessage = null,
-                                    errorDetails = null,
-                                    meals = diary.meals,
-                                    anomalies = diary.anomalies,
-                                    days = diary.days,
-                                    averageCalmIndex = diary.averageCalmIndex,
-                                )
-                            }
+                        _state.update {
+                            it.copy(
+                                period = diary.period,
+                                isLoading = false,
+                                isOfflineBannerVisible = false,
+                                errorMessage = null,
+                                errorDetails = null,
+                                meals = diary.meals,
+                                anomalies = diary.anomalies,
+                                days = diary.days,
+                                averageCalmIndex = diary.averageCalmIndex,
+                            )
                         }
                     }
                     is DomainResult.Failure -> {
-                        // Используем мгновенный кеш / fallback, не блокируя UI ошибками сети
+                        val error = result.error
+                        _state.update {
+                            val offline = error is DomainError.Offline
+                            val hasCache = it.meals.isNotEmpty() || it.anomalies.isNotEmpty()
+                            it.copy(
+                                isLoading = false,
+                                isOfflineBannerVisible = offline,
+                                errorMessage = if (offline && hasCache) null else error.toUserMessage(),
+                                errorDetails = error.toString(),
+                            )
+                        }
                     }
                 }
             }
-        }
-
-        private fun defaultMockDiary(period: DiaryPeriod): com.example.crunchai.domain.model.Diary {
-            val now = Instant.now()
-            val zoneId = java.time.ZoneId.systemDefault()
-            val meals =
-                listOf(
-                    Meal("m1", now.minusSeconds(3600), 240, 9),
-                    Meal("m2", now.minusSeconds(86400), 320, 8),
-                    Meal("m3", now.minusSeconds(172800), 200, 9),
-                )
-            val anomalies =
-                listOf(
-                    Anomaly("a1", com.example.crunchai.domain.model.AnomalyType.COUGH, now.minusSeconds(43200), 6),
-                )
-            val days =
-                meals.groupBy { it.startedAt.atZone(zoneId).toLocalDate() }.map { (date, dayMeals) ->
-                    com.example.crunchai.domain.model.DiaryDay(date, dayMeals.size, 1)
-                }
-            return com.example.crunchai.domain.model.Diary(
-                period = period,
-                meals = meals,
-                anomalies = anomalies,
-                days = days,
-                averageCalmIndex = 8.7,
-            )
         }
 
         private suspend fun refreshEverydaySounds() {
@@ -174,8 +152,8 @@ class DiaryViewModel
                     val timeStr = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(a.startedAt.atZone(zoneId))
                     val typeStr =
                         when (a.type) {
-                            com.example.crunchai.domain.model.AnomalyType.COUGH -> "Кашель"
-                            com.example.crunchai.domain.model.AnomalyType.LONG_PAUSE -> "Долгая пауза после еды"
+                            AnomalyType.COUGH -> "Кашель"
+                            AnomalyType.LONG_PAUSE -> "Долгая пауза после еды"
                         }
                     sb.appendLine("${i + 1}. [$timeStr] $typeStr (Длительность: ${a.durationSeconds} с)")
                 }

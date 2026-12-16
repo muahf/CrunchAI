@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StationViewModelTest {
@@ -52,28 +53,37 @@ class StationViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /**
+     * У StationViewModel есть бесконечный цикл анимации волны, который останавливается
+     * только когда isListening == false. Если ассерт упадёт раньше, runTest будет вечно
+     * крутить виртуальное время, поэтому остановка гарантируется в finally.
+     */
+    private fun StationViewModel.shutdownForTest() = onHardwareBlocked("test teardown")
+
     @Test
     fun `startYamnet finishes loading after 1200ms and starts listening`() =
-        runTest(dispatcher) {
+        runTest(dispatcher, timeout = 10.seconds) {
             val vm = createViewModel()
+            try {
+                runCurrent()
+                assertTrue(vm.uiState.value.isModelLoading)
+                assertFalse(vm.uiState.value.isListening)
 
-            runCurrent()
-            assertTrue(vm.uiState.value.isModelLoading)
-            assertFalse(vm.uiState.value.isListening)
+                advanceTimeBy(1200.milliseconds)
+                runCurrent()
 
-            advanceTimeBy(1200.milliseconds)
-            runCurrent()
-
-            assertFalse(vm.uiState.value.isModelLoading)
-            assertTrue(vm.uiState.value.isListening)
-            assertFalse(vm.uiState.value.isOffline)
-            assertNull(vm.uiState.value.syncError)
-            vm.toggleListening()
+                assertFalse(vm.uiState.value.isModelLoading)
+                assertTrue(vm.uiState.value.isListening)
+                assertFalse(vm.uiState.value.isOffline)
+                assertNull(vm.uiState.value.syncError)
+            } finally {
+                vm.shutdownForTest()
+            }
         }
 
     @Test
     fun `emitted sound events map to station ui events save locally and trigger sync`() =
-        runTest(dispatcher) {
+        runTest(dispatcher, timeout = 10.seconds) {
             val chunksFlow = MutableSharedFlow<AudioChunk>()
             val classifications =
                 ArrayDeque(
@@ -94,31 +104,33 @@ class StationViewModelTest {
                     localRepo = localRepo,
                     syncRepo = syncRepo,
                 )
+            try {
+                advanceTimeBy(1200.milliseconds)
+                runCurrent()
 
-            advanceTimeBy(1200.milliseconds)
-            runCurrent()
+                chunksFlow.emit(sampleChunk("2026-12-04T08:30:00Z"))
+                runCurrent()
+                assertEquals(1, localRepo.saved.size)
+                assertEquals(SoundType.CHEW, localRepo.saved.first().type)
+                assertEquals(listOf(localRepo.saved.first().id), localRepo.markedSentIds)
 
-            chunksFlow.emit(sampleChunk("2026-12-04T08:30:00Z"))
-            runCurrent()
-            assertEquals(1, localRepo.saved.size)
-            assertEquals(SoundType.CHEW, localRepo.saved.first().type)
-            assertEquals(listOf(localRepo.saved.first().id), localRepo.markedSentIds)
+                chunksFlow.emit(sampleChunk("2026-12-04T08:31:00Z"))
+                runCurrent()
 
-            chunksFlow.emit(sampleChunk("2026-12-04T08:31:00Z"))
-            runCurrent()
-
-            val events = vm.uiState.value.events
-            assertEquals(2, events.size)
-            // Новые события добавляются в начало списка; BARK маппится в SILENCE
-            assertEquals(StationSoundKind.SILENCE, events[0].kind)
-            assertEquals(StationSoundKind.CHEW, events[1].kind)
-            assertEquals(0, vm.uiState.value.pendingEventsCount)
-            vm.toggleListening()
+                val events = vm.uiState.value.events
+                assertEquals(2, events.size)
+                // Новые события добавляются в начало списка
+                assertEquals(StationSoundKind.BARK, events[0].kind)
+                assertEquals(StationSoundKind.CHEW, events[1].kind)
+                assertEquals(0, vm.uiState.value.pendingEventsCount)
+            } finally {
+                vm.shutdownForTest()
+            }
         }
 
     @Test
     fun `offline and server sync failures update state and retrySync recovers`() =
-        runTest(dispatcher) {
+        runTest(dispatcher, timeout = 10.seconds) {
             val chunksFlow = MutableSharedFlow<AudioChunk>()
             var shouldFail = true
             val syncRepo =
@@ -135,45 +147,50 @@ class StationViewModelTest {
                     classifier = FakeSoundClassifier { Classification(type = SoundType.COUGH, confidence = 0.88f) },
                     syncRepo = syncRepo,
                 )
+            try {
+                advanceTimeBy(1200.milliseconds)
+                runCurrent()
 
-            advanceTimeBy(1200.milliseconds)
-            runCurrent()
+                chunksFlow.emit(sampleChunk("2026-12-04T08:32:00Z"))
+                runCurrent()
 
-            chunksFlow.emit(sampleChunk("2026-12-04T08:32:00Z"))
-            runCurrent()
+                assertTrue(vm.uiState.value.isOffline)
+                assertNull(vm.uiState.value.syncError)
+                assertEquals(1, vm.uiState.value.pendingEventsCount)
 
-            assertTrue(vm.uiState.value.isOffline)
-            assertNull(vm.uiState.value.syncError)
-            assertEquals(1, vm.uiState.value.pendingEventsCount)
+                shouldFail = false
+                vm.onRetrySync()
+                runCurrent()
 
-            shouldFail = false
-            vm.onRetrySync()
-            runCurrent()
-
-            assertFalse(vm.uiState.value.isOffline)
-            assertNull(vm.uiState.value.syncError)
-            assertEquals(0, vm.uiState.value.pendingEventsCount)
-            vm.toggleListening()
+                assertFalse(vm.uiState.value.isOffline)
+                assertNull(vm.uiState.value.syncError)
+                assertEquals(0, vm.uiState.value.pendingEventsCount)
+            } finally {
+                vm.shutdownForTest()
+            }
         }
 
     @Test
     fun `toggleListening pauses and resumes monitoring and resets waveform when paused`() =
-        runTest(dispatcher) {
+        runTest(dispatcher, timeout = 10.seconds) {
             val vm = createViewModel()
-            advanceTimeBy(1200.milliseconds)
-            runCurrent()
-            assertTrue(vm.uiState.value.isListening)
+            try {
+                advanceTimeBy(1200.milliseconds)
+                runCurrent()
+                assertTrue(vm.uiState.value.isListening)
 
-            vm.toggleListening()
-            runCurrent()
-            assertFalse(vm.uiState.value.isListening)
-            assertEquals(24, vm.uiState.value.waveformBars.size)
-            assertTrue(vm.uiState.value.waveformBars.all { it == 0.12f })
+                vm.toggleListening()
+                runCurrent()
+                assertFalse(vm.uiState.value.isListening)
+                assertEquals(24, vm.uiState.value.waveformBars.size)
+                assertTrue(vm.uiState.value.waveformBars.all { it == 0.12f })
 
-            vm.toggleListening()
-            runCurrent()
-            assertTrue(vm.uiState.value.isListening)
-            vm.toggleListening()
+                vm.toggleListening()
+                runCurrent()
+                assertTrue(vm.uiState.value.isListening)
+            } finally {
+                vm.shutdownForTest()
+            }
         }
 
     private fun sampleChunk(isoTimestamp: String): AudioChunk =
