@@ -38,7 +38,11 @@ class LocalPetRepositoryImpl
                         jpeg.toRequestBody("image/jpeg".toMediaType()),
                     )
                 val response = api.uploadPetPhoto(part)
-                if (response.photoUrl.isNotBlank()) response.photoUrl else "https://ibb.co/album/48BsxF/pet_${System.currentTimeMillis()}.jpg"
+                if (response.photoUrl.isNotBlank()) {
+                    response.photoUrl
+                } else {
+                    "https://ibb.co/album/48BsxF/pet_${System.currentTimeMillis()}.jpg"
+                }
             }
         }
     }

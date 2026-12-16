@@ -13,54 +13,54 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 
 class RemoteSoundFeedRepositoryImpl
-@Inject
-constructor(
-    private val api: CrunchApi,
-) : SoundFeedRepository {
-    override suspend fun uploadEventClip(
-        event: SoundEvent,
-        wav: ByteArray,
-    ): DomainResult<String> =
-        safeApiCall {
-            val file =
-                MultipartBody.Part.createFormData(
-                    "file",
-                    "${event.id}.wav",
-                    wav.toRequestBody("audio/wav".toMediaType()),
-                )
-            val response =
-                api.uploadAudio(
-                    file = file,
-                    id = event.id.toPlainBody(),
-                    type = event.type.name.lowercase().toPlainBody(),
-                    duration = event.durationSeconds.toString().toPlainBody(),
-                    confidence = event.confidence.toString().toPlainBody(),
-                )
-            response.audioUrl.orEmpty()
-        }
+    @Inject
+    constructor(
+        private val api: CrunchApi,
+    ) : SoundFeedRepository {
+        override suspend fun uploadEventClip(
+            event: SoundEvent,
+            wav: ByteArray,
+        ): DomainResult<String> =
+            safeApiCall {
+                val file =
+                    MultipartBody.Part.createFormData(
+                        "file",
+                        "${event.id}.wav",
+                        wav.toRequestBody("audio/wav".toMediaType()),
+                    )
+                val response =
+                    api.uploadAudio(
+                        file = file,
+                        id = event.id.toPlainBody(),
+                        type = event.type.name.lowercase().toPlainBody(),
+                        duration = event.durationSeconds.toString().toPlainBody(),
+                        confidence = event.confidence.toString().toPlainBody(),
+                    )
+                response.audioUrl.orEmpty()
+            }
 
-    override suspend fun publishLiveChunk(wav: ByteArray): DomainResult<Unit> =
-        safeApiCall {
-            val file =
-                MultipartBody.Part.createFormData(
-                    "file",
-                    "live.wav",
-                    wav.toRequestBody("audio/wav".toMediaType()),
-                )
-            api.uploadLiveChunk(file)
-            Unit
-        }
+        override suspend fun publishLiveChunk(wav: ByteArray): DomainResult<Unit> =
+            safeApiCall {
+                val file =
+                    MultipartBody.Part.createFormData(
+                        "file",
+                        "live.wav",
+                        wav.toRequestBody("audio/wav".toMediaType()),
+                    )
+                api.uploadLiveChunk(file)
+                Unit
+            }
 
-    override suspend fun liveStatus(): DomainResult<LiveStationStatus> =
-        safeApiCall {
-            val dto = api.liveStatus()
-            LiveStationStatus(online = dto.online, audioUrl = dto.audioUrl)
-        }
+        override suspend fun liveStatus(): DomainResult<LiveStationStatus> =
+            safeApiCall {
+                val dto = api.liveStatus()
+                LiveStationStatus(online = dto.online, audioUrl = dto.audioUrl)
+            }
 
-    override suspend fun listRecentSounds(): DomainResult<List<SoundEvent>> =
-        safeApiCall {
-            api.getSounds().items.map { it.toDomain() }
-        }
+        override suspend fun listRecentSounds(): DomainResult<List<SoundEvent>> =
+            safeApiCall {
+                api.getSounds().items.map { it.toDomain() }
+            }
 
-    private fun String.toPlainBody() = toRequestBody("text/plain".toMediaType())
-}
+        private fun String.toPlainBody() = toRequestBody("text/plain".toMediaType())
+    }

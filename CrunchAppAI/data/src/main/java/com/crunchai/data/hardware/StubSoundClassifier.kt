@@ -7,11 +7,11 @@ import com.example.crunchai.domain.port.SoundClassifier
 import javax.inject.Inject
 
 class StubSoundClassifier
-@Inject
-constructor() : SoundClassifier {
-    override suspend fun classify(chunk: AudioChunk): Classification =
-        Classification(
-            type = SoundType.OTHER,
-            confidence = 0f,
-        )
-}
+    @Inject
+    constructor() : SoundClassifier {
+        override suspend fun classify(chunk: AudioChunk): Classification =
+            Classification(
+                type = SoundType.OTHER,
+                confidence = 0f,
+            )
+    }

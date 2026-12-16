@@ -1,9 +1,8 @@
 package com.crunchai.data.di
 
-import com.crunchai.data.notifications.SystemAlertNotifier
-import com.crunchai.data.work.WorkManagerSyncScheduler
-import com.crunchai.data.work.WorkManagerWeightReminderScheduler
 import com.crunchai.data.local.datastore.SessionPreferencesDataSource
+import com.crunchai.data.notifications.SystemAlertNotifier
+import com.crunchai.data.remote.config.BuildConfigAppConfig
 import com.crunchai.data.remote.interceptor.TokenProvider
 import com.crunchai.data.remote.network.AndroidNetworkMonitor
 import com.crunchai.data.remote.network.NetworkMonitor
@@ -13,11 +12,12 @@ import com.crunchai.data.repository.LocalSoundEventRepositoryImpl
 import com.crunchai.data.repository.OfflineFirstDiaryRepositoryImpl
 import com.crunchai.data.repository.RemoteEventSyncRepositoryImpl
 import com.crunchai.data.repository.RemoteFoodAnalysisRepositoryImpl
-import com.crunchai.data.remote.config.BuildConfigAppConfig
 import com.crunchai.data.repository.RemotePairingRepositoryImpl
 import com.crunchai.data.repository.RemoteSoundFeedRepositoryImpl
-import com.example.crunchai.domain.port.AppConfig
+import com.crunchai.data.work.WorkManagerSyncScheduler
+import com.crunchai.data.work.WorkManagerWeightReminderScheduler
 import com.example.crunchai.domain.port.AlertNotifier
+import com.example.crunchai.domain.port.AppConfig
 import com.example.crunchai.domain.port.BackgroundSyncScheduler
 import com.example.crunchai.domain.port.WeightReminderScheduler
 import com.example.crunchai.domain.repository.AuthRepository

@@ -638,31 +638,20 @@ def anomaly_dict(d) -> dict:
 @app.get("/api/v1/meals", tags=["diary"], summary="Приёмы пищи (список по страницам)")
 def get_meals(limit: int = Query(20, ge=1, le=100), cursor: Optional[str] = None,
               auth: Auth = Depends(current_auth)):
-    conn = optional_connection(auth)
-    if not conn:
-        return {"items": [], "next_cursor": None, "has_more": False}
-    return list_page("meals", conn.id, limit, cursor, meal_dict)
+    return list_page("meals", current_connection(auth).id, limit, cursor, meal_dict)
 
 
 @app.get("/api/v1/anomalies", tags=["diary"], summary="Аномалии (кашель, долгая пауза)")
 def get_anomalies(limit: int = Query(20, ge=1, le=100), cursor: Optional[str] = None,
                   auth: Auth = Depends(current_auth)):
-    conn = optional_connection(auth)
-    if not conn:
-        return {"items": [], "next_cursor": None, "has_more": False}
-    return list_page("anomalies", conn.id, limit, cursor, anomaly_dict)
+    return list_page("anomalies", current_connection(auth).id, limit, cursor, anomaly_dict)
 
 
 @app.get("/api/v1/diary/summary", tags=["diary"], summary="Сводка для графиков Дневника")
 def get_diary_summary(period: Literal["week", "month"], auth: Auth = Depends(current_auth)):
     days_count = 7 if period == "week" else 30
     first = datetime.now(timezone.utc).date() - timedelta(days=days_count - 1)
-    conn = optional_connection(auth)
-    if not conn:
-        days = [{"date": (first + timedelta(days=i)).isoformat(), "meals": 0, "anomalies": 0}
-                for i in range(days_count)]
-        return {"period": period, "days": days, "avg_calm_index": 0}
-    conn_id = conn.id
+    conn_id = current_connection(auth).id
     start = datetime(first.year, first.month, first.day, tzinfo=timezone.utc)
 
     def since(name):

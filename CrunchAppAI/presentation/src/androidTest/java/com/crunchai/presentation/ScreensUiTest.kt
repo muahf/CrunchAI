@@ -194,11 +194,12 @@ class ScreensUiTest {
     fun homeContentShowsPetName() {
         render {
             HomeScreen(
-                state = HomeUiState(
-                    pet = Pet(id = "1", name = "Рекс", species = Species.DOG),
-                    contentState = HomeContentState.Empty,
-                    isStationPaired = true,
-                ),
+                state =
+                    HomeUiState(
+                        pet = Pet(id = "1", name = "Рекс", species = Species.DOG),
+                        contentState = HomeContentState.Empty,
+                        isStationPaired = true,
+                    ),
                 onRetry = {},
                 onNavigateToPairing = {},
                 onNavigateToFoodAnalysis = {},

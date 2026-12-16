@@ -52,7 +52,10 @@ class FoodAnalysisViewModel
             }
         }
 
-        private fun saveCacheFile(filename: String, bytes: ByteArray) {
+        private fun saveCacheFile(
+            filename: String,
+            bytes: ByteArray,
+        ) {
             runCatching { photoFileStore.write(filename, bytes) }
         }
 

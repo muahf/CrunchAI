@@ -12,16 +12,16 @@ import dagger.assisted.AssistedInject
 /** Фоновая отправка неотправленных звуковых событий, когда приложение свёрнуто. */
 @HiltWorker
 class SyncEventsWorker
-@AssistedInject
-constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
-    private val syncPendingEvents: SyncPendingEventsUseCase,
-) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        return when (syncPendingEvents()) {
-            is DomainResult.Success -> Result.success()
-            is DomainResult.Failure -> Result.retry()
+    @AssistedInject
+    constructor(
+        @Assisted context: Context,
+        @Assisted params: WorkerParameters,
+        private val syncPendingEvents: SyncPendingEventsUseCase,
+    ) : CoroutineWorker(context, params) {
+        override suspend fun doWork(): Result {
+            return when (syncPendingEvents()) {
+                is DomainResult.Success -> Result.success()
+                is DomainResult.Failure -> Result.retry()
+            }
         }
     }
-}

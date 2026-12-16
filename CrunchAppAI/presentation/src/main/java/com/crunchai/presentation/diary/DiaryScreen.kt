@@ -49,7 +49,6 @@ import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
 import com.crunchai.presentation.ui.components.MainTab
-import java.io.InputStreamReader
 import com.crunchai.presentation.ui.components.TagKind
 import com.crunchai.presentation.ui.theme.Space
 import com.example.crunchai.domain.model.Anomaly
@@ -94,18 +93,22 @@ fun DiaryRoute(
     )
 }
 
-private fun saveVetReport(context: android.content.Context, text: String): String {
+private fun saveVetReport(
+    context: android.content.Context,
+    text: String,
+): String {
     val bytes = text.toByteArray(Charsets.UTF_8)
     if (bytes.isEmpty()) error("Текст отчёта пуст")
     val name = "vet_report_crunchai.txt"
     val local = java.io.File(context.filesDir, name)
     local.writeBytes(bytes)
     if (android.os.Build.VERSION.SDK_INT >= 29) {
-        val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
-            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
-            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
-        }
+        val values =
+            android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+            }
         val resolver = context.contentResolver
         val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
         if (uri != null) {
@@ -468,16 +471,17 @@ private fun PortionGuideCard(
     state: DiaryUiState,
     onSelectLifestyle: (PetLifestyle) -> Unit,
 ) {
-    val text = portionGuideText(
-        species = state.species,
-        weightKg = state.weightKg,
-        bodyScore = state.bodyScore,
-        meals = state.meals,
-        anomalies = state.anomalies,
-        heardPurr = state.heardPurr,
-        activeSounds = state.activeSounds,
-        lifestyle = state.lifestyle,
-    )
+    val text =
+        portionGuideText(
+            species = state.species,
+            weightKg = state.weightKg,
+            bodyScore = state.bodyScore,
+            meals = state.meals,
+            anomalies = state.anomalies,
+            heardPurr = state.heardPurr,
+            activeSounds = state.activeSounds,
+            lifestyle = state.lifestyle,
+        )
     ContentCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(Space.s4),
@@ -500,40 +504,47 @@ private fun LifestylePicker(
     onSelect: (PetLifestyle) -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(36.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(2.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(2.dp),
     ) {
         PetLifestyle.entries.forEach { lifestyle ->
             val active = lifestyle == selected
-            val label = when (lifestyle) {
-                PetLifestyle.RESTFUL -> "Лежебока"
-                PetLifestyle.TYPICAL -> "Обычно"
-                PetLifestyle.ACTIVE -> "Активный"
-            }
+            val label =
+                when (lifestyle) {
+                    PetLifestyle.RESTFUL -> "Лежебока"
+                    PetLifestyle.TYPICAL -> "Обычно"
+                    PetLifestyle.ACTIVE -> "Активный"
+                }
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (active) MaterialTheme.colorScheme.secondaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                    .clickable { onSelect(lifestyle) },
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (active) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                        )
+                        .clickable { onSelect(lifestyle) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (active) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color =
+                        if (active) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
         }

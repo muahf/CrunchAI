@@ -178,9 +178,7 @@ class FoodAnalysisViewModelTest {
             assertFalse(ui.isOfflinePending)
         }
 
-    private fun createViewModel(
-        repo: FoodAnalysisRepository = FakeFoodAnalysisRepository(),
-    ): FoodAnalysisViewModel =
+    private fun createViewModel(repo: FoodAnalysisRepository = FakeFoodAnalysisRepository()): FoodAnalysisViewModel =
         FoodAnalysisViewModel(
             analyzeBowlPhoto = AnalyzeBowlPhotoUseCase(repo),
             analyzeFeedLabel = AnalyzeFeedLabelUseCase(repo),

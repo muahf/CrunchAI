@@ -208,9 +208,7 @@ class PairingViewModelTest {
             assertTrue(serverVm.state.value.showObserverDetails)
         }
 
-    private fun createViewModel(
-        repo: PairingRepository = FakePairingRepository(),
-    ): PairingViewModel =
+    private fun createViewModel(repo: PairingRepository = FakePairingRepository()): PairingViewModel =
         PairingViewModel(
             generatePairKey = GeneratePairKeyUseCase(repo),
             pairWithStation = PairWithStationUseCase(repo),

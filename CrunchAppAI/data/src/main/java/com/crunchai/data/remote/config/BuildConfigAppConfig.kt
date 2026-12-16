@@ -7,7 +7,7 @@ import javax.inject.Singleton
 
 @Singleton
 class BuildConfigAppConfig
-@Inject
-constructor() : AppConfig {
-    override val apiBaseUrl: String = BuildConfig.BASE_URL
-}
+    @Inject
+    constructor() : AppConfig {
+        override val apiBaseUrl: String = BuildConfig.BASE_URL
+    }

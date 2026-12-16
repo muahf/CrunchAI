@@ -89,28 +89,31 @@ fun SplashScreen(
     val walkStep by infiniteTransition.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(220, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(220, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
         label = "step",
     )
     val pulseGlow by infiniteTransition.animateFloat(
         initialValue = 0.92f,
         targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(1100, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
         label = "pulse",
     )
     val drift by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(2800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
         label = "drift",
     )
 
@@ -122,40 +125,44 @@ fun SplashScreen(
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(mintWash, cream, peachWash.copy(alpha = 0.85f)),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(mintWash, cream, peachWash.copy(alpha = 0.85f)),
+                    ),
                 ),
-            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = (-40).dp, y = 40.dp)
-                .size(220.dp)
-                .scale(pulseGlow)
-                .clip(CircleShape)
-                .background(mint.copy(alpha = 0.28f)),
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset(x = (-40).dp, y = 40.dp)
+                    .size(220.dp)
+                    .scale(pulseGlow)
+                    .clip(CircleShape)
+                    .background(mint.copy(alpha = 0.28f)),
         )
         Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 50.dp, y = 120.dp)
-                .size(180.dp)
-                .scale(2f - pulseGlow)
-                .clip(CircleShape)
-                .background(peach.copy(alpha = 0.22f)),
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 50.dp, y = 120.dp)
+                    .size(180.dp)
+                    .scale(2f - pulseGlow)
+                    .clip(CircleShape)
+                    .background(peach.copy(alpha = 0.22f)),
         )
         Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = 80.dp)
-                .size(260.dp)
-                .clip(CircleShape)
-                .background(peachWash.copy(alpha = 0.7f)),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 80.dp)
+                    .size(260.dp)
+                    .clip(CircleShape)
+                    .background(peachWash.copy(alpha = 0.7f)),
         )
 
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -175,50 +182,56 @@ fun SplashScreen(
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 36.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Spacer(Modifier.height(12.dp))
 
             Column(
-                modifier = Modifier
-                    .scale(logoScaleAnim.value)
-                    .alpha(logoAlphaAnim.value),
+                modifier =
+                    Modifier
+                        .scale(logoScaleAnim.value)
+                        .alpha(logoAlphaAnim.value),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(
-                        modifier = Modifier
-                            .size(112.dp)
-                            .scale(pulseGlow)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.sweepGradient(listOf(mint, peach, Color(0xFFE7B23C), mint)),
-                            ),
+                        modifier =
+                            Modifier
+                                .size(112.dp)
+                                .scale(pulseGlow)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.sweepGradient(listOf(mint, peach, Color(0xFFE7B23C), mint)),
+                                ),
                     )
                     Box(
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(CircleShape)
-                            .background(cream),
+                        modifier =
+                            Modifier
+                                .size(96.dp)
+                                .clip(CircleShape)
+                                .background(cream),
                     )
                     Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(mintWash, peachWash))),
+                        modifier =
+                            Modifier
+                                .size(84.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(mintWash, peachWash))),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.paw),
                             contentDescription = null,
-                            modifier = Modifier
-                                .size(46.dp)
-                                .rotate(walkStep * 6f),
+                            modifier =
+                                Modifier
+                                    .size(46.dp)
+                                    .rotate(walkStep * 6f),
                             tint = ink,
                         )
                     }
@@ -226,11 +239,12 @@ fun SplashScreen(
 
                 Text(
                     text = "CrunchAI",
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.5.sp,
-                    ),
+                    style =
+                        MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp,
+                        ),
                     color = mint,
                 )
                 Text(
@@ -247,17 +261,19 @@ fun SplashScreen(
             }
 
             BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val catX = maxWidth.value * progress - 40f
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 28.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 28.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     repeat(8) { i ->
@@ -267,23 +283,25 @@ fun SplashScreen(
                         Icon(
                             painter = painterResource(R.drawable.paw),
                             contentDescription = null,
-                            modifier = Modifier
-                                .offset(y = if (i % 2 == 0) (-10).dp else 8.dp)
-                                .size(22.dp)
-                                .rotate(if (i % 2 == 0) 16f else -16f)
-                                .alpha(pawAlpha),
+                            modifier =
+                                Modifier
+                                    .offset(y = if (i % 2 == 0) (-10).dp else 8.dp)
+                                    .size(22.dp)
+                                    .rotate(if (i % 2 == 0) 16f else -16f)
+                                    .alpha(pawAlpha),
                             tint = if (i % 2 == 0) mint else peach,
                         )
                     }
                 }
 
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 8.dp)
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(peachWash),
+                    modifier =
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 8.dp)
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(peachWash),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -295,10 +313,11 @@ fun SplashScreen(
                 }
 
                 GingerCat(
-                    modifier = Modifier.offset(
-                        x = catX.dp,
-                        y = (sin(progress * 28f) * 6f).dp,
-                    ),
+                    modifier =
+                        Modifier.offset(
+                            x = catX.dp,
+                            y = (sin(progress * 28f) * 6f).dp,
+                        ),
                     walkStep = walkStep,
                     fur = peach,
                     belly = peachWash,
@@ -334,18 +353,20 @@ fun SplashScreen(
                         )
                     }
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(mint.copy(alpha = 0.12f)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progress.coerceIn(0.04f, 1f))
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
                                 .height(12.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Brush.horizontalGradient(listOf(mint, Color(0xFFE7B23C), peach))),
+                                .background(mint.copy(alpha = 0.12f)),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(progress.coerceIn(0.04f, 1f))
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Brush.horizontalGradient(listOf(mint, Color(0xFFE7B23C), peach))),
                         )
                     }
                 }
@@ -384,110 +405,124 @@ private fun GingerCat(
         contentAlignment = Alignment.BottomStart,
     ) {
         Box(
-            modifier = Modifier
-                .offset(x = 0.dp, y = (-18).dp)
-                .size(16.dp, 30.dp)
-                .rotate(-36f + walkStep * 16f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(fur),
+            modifier =
+                Modifier
+                    .offset(x = 0.dp, y = (-18).dp)
+                    .size(16.dp, 30.dp)
+                    .rotate(-36f + walkStep * 16f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(fur),
         )
         Box(
-            modifier = Modifier
-                .offset(x = 14.dp)
-                .size(54.dp, 38.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(fur),
+            modifier =
+                Modifier
+                    .offset(x = 14.dp)
+                    .size(54.dp, 38.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(fur),
         )
         Box(
-            modifier = Modifier
-                .offset(x = 26.dp, y = 12.dp)
-                .size(28.dp, 16.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(belly),
+            modifier =
+                Modifier
+                    .offset(x = 26.dp, y = 12.dp)
+                    .size(28.dp, 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(belly),
         )
         Box(
-            modifier = Modifier
-                .offset(x = 22.dp, y = 8.dp)
-                .size(22.dp, 8.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(collar),
+            modifier =
+                Modifier
+                    .offset(x = 22.dp, y = 8.dp)
+                    .size(22.dp, 8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(collar),
         )
         Box(
-            modifier = Modifier
-                .offset(x = 52.dp, y = (-14).dp)
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(fur),
+            modifier =
+                Modifier
+                    .offset(x = 52.dp, y = (-14).dp)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(fur),
         ) {
             val earWiggle = walkStep * 4f
             Box(
-                modifier = Modifier
-                    .offset(x = 2.dp, y = (-4).dp)
-                    .rotate(-12f + earWiggle)
-                    .size(12.dp, 14.dp)
-                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                    .background(fur),
+                modifier =
+                    Modifier
+                        .offset(x = 2.dp, y = (-4).dp)
+                        .rotate(-12f + earWiggle)
+                        .size(12.dp, 14.dp)
+                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        .background(fur),
             )
             Box(
-                modifier = Modifier
-                    .offset(x = 4.dp, y = (-1).dp)
-                    .rotate(-12f + earWiggle)
-                    .size(6.dp, 8.dp)
-                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                    .background(ear),
+                modifier =
+                    Modifier
+                        .offset(x = 4.dp, y = (-1).dp)
+                        .rotate(-12f + earWiggle)
+                        .size(6.dp, 8.dp)
+                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .background(ear),
             )
             Box(
-                modifier = Modifier
-                    .offset(x = 20.dp, y = (-4).dp)
-                    .rotate(12f - earWiggle)
-                    .size(12.dp, 14.dp)
-                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                    .background(fur),
+                modifier =
+                    Modifier
+                        .offset(x = 20.dp, y = (-4).dp)
+                        .rotate(12f - earWiggle)
+                        .size(12.dp, 14.dp)
+                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        .background(fur),
             )
             Box(
-                modifier = Modifier
-                    .offset(x = 22.dp, y = (-1).dp)
-                    .rotate(12f - earWiggle)
-                    .size(6.dp, 8.dp)
-                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                    .background(ear),
+                modifier =
+                    Modifier
+                        .offset(x = 22.dp, y = (-1).dp)
+                        .rotate(12f - earWiggle)
+                        .size(6.dp, 8.dp)
+                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .background(ear),
             )
             Box(
-                modifier = Modifier
-                    .offset(x = 20.dp, y = 12.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
+                modifier =
+                    Modifier
+                        .offset(x = 20.dp, y = 12.dp)
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(3.dp)
-                        .align(Alignment.CenterEnd)
-                        .clip(CircleShape)
-                        .background(Color(0xFF1B1F1D)),
+                    modifier =
+                        Modifier
+                            .size(3.dp)
+                            .align(Alignment.CenterEnd)
+                            .clip(CircleShape)
+                            .background(Color(0xFF1B1F1D)),
                 )
             }
             Box(
-                modifier = Modifier
-                    .offset(x = 14.dp, y = 20.dp)
-                    .size(5.dp, 4.dp)
-                    .clip(CircleShape)
-                    .background(ear),
+                modifier =
+                    Modifier
+                        .offset(x = 14.dp, y = 20.dp)
+                        .size(5.dp, 4.dp)
+                        .clip(CircleShape)
+                        .background(ear),
             )
         }
         Box(
-            modifier = Modifier
-                .offset(x = 18.dp + (walkStep * 6).dp, y = 32.dp)
-                .size(12.dp, 14.dp)
-                .clip(CircleShape)
-                .background(fur),
+            modifier =
+                Modifier
+                    .offset(x = 18.dp + (walkStep * 6).dp, y = 32.dp)
+                    .size(12.dp, 14.dp)
+                    .clip(CircleShape)
+                    .background(fur),
         )
         Box(
-            modifier = Modifier
-                .offset(x = 48.dp - (walkStep * 6).dp, y = 32.dp)
-                .size(12.dp, 14.dp)
-                .clip(CircleShape)
-                .background(fur),
+            modifier =
+                Modifier
+                    .offset(x = 48.dp - (walkStep * 6).dp, y = 32.dp)
+                    .size(12.dp, 14.dp)
+                    .clip(CircleShape)
+                    .background(fur),
         )
     }
 }

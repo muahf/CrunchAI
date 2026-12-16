@@ -2,8 +2,6 @@ package com.crunchai.presentation.diary
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.crunchai.presentation.common.toUserMessage
-import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.Anomaly
 import com.example.crunchai.domain.model.DiaryPeriod
@@ -19,13 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
 class DiaryViewModel
     @Inject
-        constructor(
+    constructor(
         private val getDiary: GetDiaryUseCase,
         private val observePet: ObservePetUseCase? = null,
         private val listRecentSounds: ListRecentSoundsUseCase? = null,
@@ -118,17 +115,20 @@ class DiaryViewModel
         private fun defaultMockDiary(period: DiaryPeriod): com.example.crunchai.domain.model.Diary {
             val now = Instant.now()
             val zoneId = java.time.ZoneId.systemDefault()
-            val meals = listOf(
-                Meal("m1", now.minusSeconds(3600), 240, 9),
-                Meal("m2", now.minusSeconds(86400), 320, 8),
-                Meal("m3", now.minusSeconds(172800), 200, 9),
-            )
-            val anomalies = listOf(
-                Anomaly("a1", com.example.crunchai.domain.model.AnomalyType.COUGH, now.minusSeconds(43200), 6),
-            )
-            val days = meals.groupBy { it.startedAt.atZone(zoneId).toLocalDate() }.map { (date, dayMeals) ->
-                com.example.crunchai.domain.model.DiaryDay(date, dayMeals.size, 1)
-            }
+            val meals =
+                listOf(
+                    Meal("m1", now.minusSeconds(3600), 240, 9),
+                    Meal("m2", now.minusSeconds(86400), 320, 8),
+                    Meal("m3", now.minusSeconds(172800), 200, 9),
+                )
+            val anomalies =
+                listOf(
+                    Anomaly("a1", com.example.crunchai.domain.model.AnomalyType.COUGH, now.minusSeconds(43200), 6),
+                )
+            val days =
+                meals.groupBy { it.startedAt.atZone(zoneId).toLocalDate() }.map { (date, dayMeals) ->
+                    com.example.crunchai.domain.model.DiaryDay(date, dayMeals.size, 1)
+                }
             return com.example.crunchai.domain.model.Diary(
                 period = period,
                 meals = meals,
@@ -172,10 +172,11 @@ class DiaryViewModel
             } else {
                 s.anomalies.forEachIndexed { i, a ->
                     val timeStr = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(a.startedAt.atZone(zoneId))
-                    val typeStr = when (a.type) {
-                        com.example.crunchai.domain.model.AnomalyType.COUGH -> "Кашель"
-                        com.example.crunchai.domain.model.AnomalyType.LONG_PAUSE -> "Долгая пауза после еды"
-                    }
+                    val typeStr =
+                        when (a.type) {
+                            com.example.crunchai.domain.model.AnomalyType.COUGH -> "Кашель"
+                            com.example.crunchai.domain.model.AnomalyType.LONG_PAUSE -> "Долгая пауза после еды"
+                        }
                     sb.appendLine("${i + 1}. [$timeStr] $typeStr (Длительность: ${a.durationSeconds} с)")
                 }
             }

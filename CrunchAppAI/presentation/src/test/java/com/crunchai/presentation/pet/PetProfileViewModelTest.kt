@@ -193,9 +193,7 @@ class PetProfileViewModelTest {
             assertFalse(serverVm.state.value.saveSuccess)
         }
 
-    private fun createViewModel(
-        repo: FakePetRepository = FakePetRepository(MutableStateFlow(null)),
-    ): PetProfileViewModel =
+    private fun createViewModel(repo: FakePetRepository = FakePetRepository(MutableStateFlow(null))): PetProfileViewModel =
         PetProfileViewModel(
             observePet = ObservePetUseCase(repo),
             savePetProfile = SavePetProfileUseCase(repo),

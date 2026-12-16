@@ -99,12 +99,13 @@ fun PairingRoute(
         }
 
     LaunchedEffect(state.role, state.pairKey) {
-        val wantsAlerts = state.role == DeviceRole.OBSERVER ||
-            (state.role == DeviceRole.STATION && state.pairKey != null)
+        val wantsAlerts =
+            state.role == DeviceRole.OBSERVER ||
+                (state.role == DeviceRole.STATION && state.pairKey != null)
         if (wantsAlerts && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted =
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                        PackageManager.PERMISSION_GRANTED
+                    PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 showNotifDialog = true
             }
@@ -115,7 +116,7 @@ fun PairingRoute(
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                    PackageManager.PERMISSION_GRANTED,
+                PackageManager.PERMISSION_GRANTED,
         )
     }
     var showCameraDialog by remember { mutableStateOf(false) }

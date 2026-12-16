@@ -19,77 +19,77 @@ import javax.inject.Singleton
  */
 @Singleton
 class YamnetSoundClassifier
-@Inject
-constructor(
-    @param:ApplicationContext private val context: Context,
-    private val fallback: EnergySoundClassifier,
-) : SoundClassifier {
-    @Volatile
-    private var interpreter: Interpreter? = null
+    @Inject
+    constructor(
+        @param:ApplicationContext private val context: Context,
+        private val fallback: EnergySoundClassifier,
+    ) : SoundClassifier {
+        @Volatile
+        private var interpreter: Interpreter? = null
 
-    @Volatile
-    private var unavailable = false
+        @Volatile
+        private var unavailable = false
 
-    override suspend fun classify(chunk: AudioChunk): Classification {
-        val model = interpreter()
-        if (model == null) return fallback.classify(chunk)
-        return try {
-            val scores = infer(model, chunk.samples)
-            YamnetScoreMapper.map(scores)
-        } catch (error: Exception) {
-            Log.w(TAG, "YAMNet inference failed, using energy fallback", error)
-            fallback.classify(chunk)
+        override suspend fun classify(chunk: AudioChunk): Classification {
+            val model = interpreter()
+            if (model == null) return fallback.classify(chunk)
+            return try {
+                val scores = infer(model, chunk.samples)
+                YamnetScoreMapper.map(scores)
+            } catch (error: Exception) {
+                Log.w(TAG, "YAMNet inference failed, using energy fallback", error)
+                fallback.classify(chunk)
+            }
         }
-    }
 
-    private fun interpreter(): Interpreter? {
-        interpreter?.let { return it }
-        if (unavailable) return null
-        synchronized(this) {
+        private fun interpreter(): Interpreter? {
             interpreter?.let { return it }
-            val loaded =
-                runCatching {
-                    val bytes = context.assets.open(MODEL).use { it.readBytes() }
-                    val model =
-                        ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply {
-                            put(bytes)
-                            rewind()
-                        }
-                    Interpreter(model, Interpreter.Options().apply { numThreads = 2 })
-                }.onFailure { error ->
-                    Log.w(TAG, "YAMNet model is unavailable", error)
-                }.getOrNull()
-            if (loaded == null) unavailable = true
-            interpreter = loaded
-            return loaded
+            if (unavailable) return null
+            synchronized(this) {
+                interpreter?.let { return it }
+                val loaded =
+                    runCatching {
+                        val bytes = context.assets.open(MODEL).use { it.readBytes() }
+                        val model =
+                            ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply {
+                                put(bytes)
+                                rewind()
+                            }
+                        Interpreter(model, Interpreter.Options().apply { numThreads = 2 })
+                    }.onFailure { error ->
+                        Log.w(TAG, "YAMNet model is unavailable", error)
+                    }.getOrNull()
+                if (loaded == null) unavailable = true
+                interpreter = loaded
+                return loaded
+            }
+        }
+
+        private fun infer(
+            model: Interpreter,
+            samples: FloatArray,
+        ): FloatArray {
+            val input = model.getInputTensor(0)
+            val count = input.numBytes() / 4
+            val window = FloatArray(count)
+            samples.copyInto(window, endIndex = minOf(samples.size, count))
+            val inputBuffer = ByteBuffer.allocateDirect(input.numBytes()).order(ByteOrder.nativeOrder())
+            window.forEach { inputBuffer.putFloat(it) }
+            inputBuffer.rewind()
+
+            val output = model.getOutputTensor(0)
+            val outputBuffer = ByteBuffer.allocateDirect(output.numBytes()).order(ByteOrder.nativeOrder())
+            model.run(inputBuffer, outputBuffer)
+            outputBuffer.rewind()
+            val scores = FloatArray(output.numBytes() / 4)
+            for (index in scores.indices) {
+                scores[index] = outputBuffer.float
+            }
+            return scores
+        }
+
+        private companion object {
+            const val TAG = "YamnetSoundClassifier"
+            const val MODEL = "yamnet.tflite"
         }
     }
-
-    private fun infer(
-        model: Interpreter,
-        samples: FloatArray,
-    ): FloatArray {
-        val input = model.getInputTensor(0)
-        val count = input.numBytes() / 4
-        val window = FloatArray(count)
-        samples.copyInto(window, endIndex = minOf(samples.size, count))
-        val inputBuffer = ByteBuffer.allocateDirect(input.numBytes()).order(ByteOrder.nativeOrder())
-        window.forEach { inputBuffer.putFloat(it) }
-        inputBuffer.rewind()
-
-        val output = model.getOutputTensor(0)
-        val outputBuffer = ByteBuffer.allocateDirect(output.numBytes()).order(ByteOrder.nativeOrder())
-        model.run(inputBuffer, outputBuffer)
-        outputBuffer.rewind()
-        val scores = FloatArray(output.numBytes() / 4)
-        for (index in scores.indices) {
-            scores[index] = outputBuffer.float
-        }
-        return scores
-    }
-
-    private companion object {
-        const val TAG = "YamnetSoundClassifier"
-        const val MODEL = "yamnet.tflite"
-    }
-}

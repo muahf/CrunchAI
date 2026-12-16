@@ -525,7 +525,7 @@ private fun ResultAndPhotosContent(
                             Text("Фото «До» сохранено", style = MaterialTheme.typography.labelLarge)
                             Text(
                                 "Когда питомец поест, нажмите «Снять ещё», " +
-                                        "чтобы сфотографировать миску после еды.",
+                                    "чтобы сфотографировать миску после еды.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -722,10 +722,10 @@ private fun FeedCompositionCard(analysis: FoodAnalysis) {
                     analysis.risks.forEach { risk ->
                         val isWarning =
                             risk.contains("консервант", ignoreCase = true) ||
-                                    risk.contains("сахар", ignoreCase = true) ||
-                                    risk.contains("красител", ignoreCase = true) ||
-                                    risk.contains("E3", ignoreCase = true) ||
-                                    risk.contains("E2", ignoreCase = true)
+                                risk.contains("сахар", ignoreCase = true) ||
+                                risk.contains("красител", ignoreCase = true) ||
+                                risk.contains("E3", ignoreCase = true) ||
+                                risk.contains("E2", ignoreCase = true)
                         AppTag(
                             text = risk,
                             kind = if (isWarning) TagKind.Warning else TagKind.Ok,
@@ -825,8 +825,7 @@ private fun Bitmap.toJpegBytes(): ByteArray {
     return stream.toByteArray()
 }
 
-private fun ByteArray.toBitmapOrNull(): Bitmap? =
-    runCatching { BitmapFactory.decodeByteArray(this, 0, size) }.getOrNull()
+private fun ByteArray.toBitmapOrNull(): Bitmap? = runCatching { BitmapFactory.decodeByteArray(this, 0, size) }.getOrNull()
 
 private fun Context.readUriBytes(uri: Uri): ByteArray? =
     runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()

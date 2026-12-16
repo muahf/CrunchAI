@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crunchai.presentation.common.toUserMessage
 import com.example.crunchai.domain.common.DomainError
-import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.DeviceRole
 import com.example.crunchai.domain.usecase.LogInUseCase
 import com.example.crunchai.domain.usecase.SignUpUseCase

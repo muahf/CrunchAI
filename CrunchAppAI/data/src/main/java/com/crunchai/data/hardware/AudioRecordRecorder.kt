@@ -23,75 +23,75 @@ import javax.inject.Inject
 import kotlin.math.max
 
 class AudioRecordRecorder
-@Inject
-constructor(
-    @param:ApplicationContext private val context: Context,
-) : AudioRecorder {
-    @SuppressLint("MissingPermission")
-    override fun chunks(): Flow<AudioChunk> =
-        flow {
-            val hasPermission =
-                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+    @Inject
+    constructor(
+        @param:ApplicationContext private val context: Context,
+    ) : AudioRecorder {
+        @SuppressLint("MissingPermission")
+        override fun chunks(): Flow<AudioChunk> =
+            flow {
+                val hasPermission =
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                         PackageManager.PERMISSION_GRANTED
-            if (!hasPermission) {
-                Log.w(TAG, "RECORD_AUDIO permission not granted; stopping audio flow")
-                return@flow
-            }
+                if (!hasPermission) {
+                    Log.w(TAG, "RECORD_AUDIO permission not granted; stopping audio flow")
+                    return@flow
+                }
 
-            val minBufferBytes =
-                AudioRecord.getMinBufferSize(
-                    SAMPLE_RATE_HZ,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                )
-            if (minBufferBytes <= 0) {
-                Log.w(TAG, "Invalid AudioRecord minBufferSize: $minBufferBytes")
-                return@flow
-            }
+                val minBufferBytes =
+                    AudioRecord.getMinBufferSize(
+                        SAMPLE_RATE_HZ,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                    )
+                if (minBufferBytes <= 0) {
+                    Log.w(TAG, "Invalid AudioRecord minBufferSize: $minBufferBytes")
+                    return@flow
+                }
 
-            val bufferSize = max(minBufferBytes, CHUNK_SAMPLES * SHORT_BYTES * 2)
-            val recorder =
-                AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    SAMPLE_RATE_HZ,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    bufferSize,
-                )
+                val bufferSize = max(minBufferBytes, CHUNK_SAMPLES * SHORT_BYTES * 2)
+                val recorder =
+                    AudioRecord(
+                        MediaRecorder.AudioSource.MIC,
+                        SAMPLE_RATE_HZ,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        bufferSize,
+                    )
 
-            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                Log.w(TAG, "AudioRecord failed to initialize (state=${recorder.state})")
-                recorder.release()
-                return@flow
-            }
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    Log.w(TAG, "AudioRecord failed to initialize (state=${recorder.state})")
+                    recorder.release()
+                    return@flow
+                }
 
-            val pcmShorts = ShortArray(CHUNK_SAMPLES)
-            try {
-                recorder.startRecording()
-                while (currentCoroutineContext().isActive) {
-                    val read = recorder.read(pcmShorts, 0, pcmShorts.size)
-                    if (read > 0) {
-                        val floats = FloatArray(read)
-                        for (i in 0 until read) {
-                            floats[i] = (pcmShorts[i] / Short.MAX_VALUE.toFloat()).coerceIn(-1f, 1f)
+                val pcmShorts = ShortArray(CHUNK_SAMPLES)
+                try {
+                    recorder.startRecording()
+                    while (currentCoroutineContext().isActive) {
+                        val read = recorder.read(pcmShorts, 0, pcmShorts.size)
+                        if (read > 0) {
+                            val floats = FloatArray(read)
+                            for (i in 0 until read) {
+                                floats[i] = (pcmShorts[i] / Short.MAX_VALUE.toFloat()).coerceIn(-1f, 1f)
+                            }
+                            emit(AudioChunk(samples = floats, recordedAt = Instant.now()))
                         }
-                        emit(AudioChunk(samples = floats, recordedAt = Instant.now()))
                     }
-                }
-            } finally {
-                runCatching {
-                    if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
-                        recorder.stop()
+                } finally {
+                    runCatching {
+                        if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                            recorder.stop()
+                        }
                     }
+                    recorder.release()
                 }
-                recorder.release()
-            }
-        }.flowOn(Dispatchers.IO)
+            }.flowOn(Dispatchers.IO)
 
-    private companion object {
-        const val TAG = "AudioRecordRecorder"
-        const val SAMPLE_RATE_HZ = 16_000
-        const val CHUNK_SAMPLES = 8_000 // ~0,5 с при 16 кГц: короче фрагмент — меньше задержка Радионяни
-        const val SHORT_BYTES = 2
+        private companion object {
+            const val TAG = "AudioRecordRecorder"
+            const val SAMPLE_RATE_HZ = 16_000
+            const val CHUNK_SAMPLES = 8_000 // ~0,5 с при 16 кГц: короче фрагмент — меньше задержка Радионяни
+            const val SHORT_BYTES = 2
+        }
     }
-}

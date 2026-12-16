@@ -7,16 +7,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -30,18 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import com.crunchai.presentation.R
-import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
-import com.crunchai.presentation.adaptive.contentMaxWidth
-import com.crunchai.presentation.ui.components.AppButton
-import com.crunchai.presentation.ui.theme.LocalThemeController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crunchai.presentation.R
+import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
+import com.crunchai.presentation.adaptive.contentMaxWidth
+import com.crunchai.presentation.ui.components.AppButton
+import com.crunchai.presentation.ui.theme.LocalThemeController
 import com.example.crunchai.domain.model.DeviceRole
 
 @Composable

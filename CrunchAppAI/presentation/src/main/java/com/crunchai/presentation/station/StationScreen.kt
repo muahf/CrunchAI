@@ -417,10 +417,11 @@ private fun StationEventRow(
             StationSoundKind.LAP -> "Лакание"
         }
     val confidenceText = String.format(Locale.US, "%.2f", event.confidence)
-    val tagKind = when (event.kind) {
-        StationSoundKind.COUGH, StationSoundKind.BARK -> TagKind.Warning
-        else -> TagKind.Ok
-    }
+    val tagKind =
+        when (event.kind) {
+            StationSoundKind.COUGH, StationSoundKind.BARK -> TagKind.Warning
+            else -> TagKind.Ok
+        }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Space.s1),
@@ -470,22 +471,24 @@ private fun MicPermissionDialog(
         },
         title = {
             Text(
-                text = if (permanentlyDenied) {
-                    stringResource(R.string.permission_denied_title)
-                } else {
-                    "Разрешить CrunchAI записывать аудио?"
-                },
+                text =
+                    if (permanentlyDenied) {
+                        stringResource(R.string.permission_denied_title)
+                    } else {
+                        "Разрешить CrunchAI записывать аудио?"
+                    },
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
             )
         },
         text = {
             Text(
-                text = if (permanentlyDenied) {
-                    stringResource(R.string.permission_mic_permanent)
-                } else {
-                    "Нужно, чтобы распознавать звуки еды. Звук обрабатывается на телефоне и не уходит в интернет."
-                },
+                text =
+                    if (permanentlyDenied) {
+                        stringResource(R.string.permission_mic_permanent)
+                    } else {
+                        "Нужно, чтобы распознавать звуки еды. Звук обрабатывается на телефоне и не уходит в интернет."
+                    },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -497,11 +500,12 @@ private fun MicPermissionDialog(
                 verticalArrangement = Arrangement.spacedBy(Space.s2),
             ) {
                 AppButton(
-                    text = if (permanentlyDenied) {
-                        stringResource(R.string.action_open_settings)
-                    } else {
-                        "При использовании приложения"
-                    },
+                    text =
+                        if (permanentlyDenied) {
+                            stringResource(R.string.action_open_settings)
+                        } else {
+                            "При использовании приложения"
+                        },
                     onClick = if (permanentlyDenied) onOpenSettings else onAllow,
                     modifier = Modifier.fillMaxWidth().testTag("permission_allow"),
                     type = ButtonType.Tonal,

@@ -2,15 +2,15 @@ package com.crunchai.presentation.station
 
 import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
+import com.example.crunchai.domain.model.LiveStationStatus
 import com.example.crunchai.domain.model.SoundEvent
 import com.example.crunchai.domain.model.SoundType
 import com.example.crunchai.domain.model.SyncReport
-import com.example.crunchai.domain.model.LiveStationStatus
 import com.example.crunchai.domain.port.AlertNotifier
 import com.example.crunchai.domain.port.AudioChunk
 import com.example.crunchai.domain.port.AudioClipEncoder
-import com.example.crunchai.domain.port.BackgroundSyncScheduler
 import com.example.crunchai.domain.port.AudioRecorder
+import com.example.crunchai.domain.port.BackgroundSyncScheduler
 import com.example.crunchai.domain.port.Classification
 import com.example.crunchai.domain.port.SoundClassifier
 import com.example.crunchai.domain.repository.EventSyncRepository
@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -194,9 +193,10 @@ class StationViewModelTest {
                 recorder = FakeAudioRecorder(chunksFlow),
                 classifier = classifier,
                 repository = localRepo,
-                clipEncoder = object : AudioClipEncoder {
-                    override fun encodeWav(samples: FloatArray): ByteArray = ByteArray(0)
-                },
+                clipEncoder =
+                    object : AudioClipEncoder {
+                        override fun encodeWav(samples: FloatArray): ByteArray = ByteArray(0)
+                    },
                 soundFeed = NoOpSoundFeed(),
             )
         return StationViewModel(
@@ -215,8 +215,7 @@ class StationViewModelTest {
 
         override suspend fun publishLiveChunk(wav: ByteArray) = DomainResult.Success(Unit)
 
-        override suspend fun liveStatus() =
-            DomainResult.Success(LiveStationStatus(online = true, audioUrl = null))
+        override suspend fun liveStatus() = DomainResult.Success(LiveStationStatus(online = true, audioUrl = null))
 
         override suspend fun listRecentSounds() = DomainResult.Success(emptyList<SoundEvent>())
     }
@@ -241,8 +240,7 @@ class StationViewModelTest {
             saved += event
         }
 
-        override suspend fun getUnsent(limit: Int): List<SoundEvent> =
-            saved.filter { it.id !in markedSentIds }.take(limit)
+        override suspend fun getUnsent(limit: Int): List<SoundEvent> = saved.filter { it.id !in markedSentIds }.take(limit)
 
         override suspend fun markSent(ids: List<String>) {
             markedSentIds += ids
@@ -263,7 +261,10 @@ class StationViewModelTest {
             notificationId: Int,
         ) = Unit
 
-        override fun notifyReminder(title: String, body: String) = Unit
+        override fun notifyReminder(
+            title: String,
+            body: String,
+        ) = Unit
     }
 
     private class FakeEventSyncRepository(

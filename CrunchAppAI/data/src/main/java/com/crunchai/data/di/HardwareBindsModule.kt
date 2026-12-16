@@ -1,11 +1,11 @@
 package com.crunchai.data.di
 
-import com.crunchai.data.hardware.AudioRecordRecorder
-import com.crunchai.data.hardware.CameraXPhotoCapturer
 import com.crunchai.data.hardware.AndroidBatteryStatusReader
+import com.crunchai.data.hardware.AudioRecordRecorder
 import com.crunchai.data.hardware.CachePhotoFileStore
-import com.crunchai.data.hardware.YamnetSoundClassifier
+import com.crunchai.data.hardware.CameraXPhotoCapturer
 import com.crunchai.data.hardware.PcmWavEncoder
+import com.crunchai.data.hardware.YamnetSoundClassifier
 import com.example.crunchai.domain.port.AudioClipEncoder
 import com.example.crunchai.domain.port.AudioRecorder
 import com.example.crunchai.domain.port.BatteryStatusReader

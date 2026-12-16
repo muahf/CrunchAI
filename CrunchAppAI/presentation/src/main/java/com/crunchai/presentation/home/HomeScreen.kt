@@ -35,21 +35,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
-import com.crunchai.presentation.adaptive.usesTwoPane
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
+import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
+import com.crunchai.presentation.adaptive.usesTwoPane
 import com.crunchai.presentation.common.formatTime
 import com.crunchai.presentation.ui.components.AppBanner
 import com.crunchai.presentation.ui.components.AppBottomBar
@@ -272,49 +271,50 @@ fun HomeScreen(
                                 }
                             }
                         }
-                    } else
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        state.offlineSince?.let { since ->
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            state.offlineSince?.let { since ->
+                                item {
+                                    AppBanner(
+                                        text = "Нет интернета. Показаны данные на ${formatTime(since, zone)}.",
+                                        kind = BannerKind.Offline,
+                                    )
+                                }
+                            }
                             item {
-                                AppBanner(
-                                    text = "Нет интернета. Показаны данные на ${formatTime(since, zone)}.",
-                                    kind = BannerKind.Offline,
+                                PetCard(
+                                    state.pet,
+                                    offline = state.offlineSince != null,
+                                    onClick = onNavigateToPetProfile,
                                 )
                             }
-                        }
-                        item {
-                            PetCard(
-                                state.pet,
-                                offline = state.offlineSince != null,
-                                onClick = onNavigateToPetProfile,
-                            )
-                        }
 
-                        if (lastAnomaly != null) {
-                            item { AnomalyBanner(lastAnomaly, zone) }
-                        }
+                            if (lastAnomaly != null) {
+                                item { AnomalyBanner(lastAnomaly, zone) }
+                            }
 
-                        item { StatsRow(meals, zone) }
+                            item { StatsRow(meals, zone) }
 
-                        item {
-                            Text(
-                                "Последние приёмы пищи",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-
-                        if (meals.isEmpty()) {
                             item {
                                 Text(
-                                    "Приёмов пищи пока нет",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    "Последние приёмы пищи",
+                                    style = MaterialTheme.typography.labelLarge,
                                 )
                             }
-                        } else {
-                            items(meals.take(3), key = { "m_${it.id}" }) { MealRow(it, zone) }
+
+                            if (meals.isEmpty()) {
+                                item {
+                                    Text(
+                                        "Приёмов пищи пока нет",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                items(meals.take(3), key = { "m_${it.id}" }) { MealRow(it, zone) }
+                            }
                         }
                     }
             }

@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -81,62 +81,77 @@ object MonitorAiAnalyzer {
         val normalized = rawType.trim().lowercase()
         val pct = (confidence.coerceIn(0f, 1f) * 100).toInt()
         return when (normalized) {
-            "chew" -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Жевание корма · $durationSeconds с",
-                calmIndex = if (durationSeconds >= 10) 9 else 8,
-                riskLevel = MonitorRiskLevel.NONE,
-                summary = "ИИ-анализ: ритмичное жевание (уверенность $pct%). Пищевое поведение спокойное, признаков спешки или дискомфорта нет.",
-                audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-chew.wav",
-            )
-            "lap" -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Лакание · $durationSeconds с",
-                calmIndex = 9,
-                riskLevel = MonitorRiskLevel.NONE,
-                summary = "ИИ-анализ: спокойное лакание (уверенность $pct%). Гидратация и аппетит в пределах нормы.",
-                audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-chew.wav",
-            )
-            "cough" -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Кашель · $durationSeconds с",
-                calmIndex = 5,
-                riskLevel = MonitorRiskLevel.WATCH,
-                summary = "ИИ-анализ: зафиксирован кашлевой звук (уверенность $pct%). Рекомендуется прослушать запись и отследить повторения за сутки.",
-                audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-cough.wav",
-            )
-            "bark" -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Вокализация · $durationSeconds с",
-                calmIndex = 7,
-                riskLevel = MonitorRiskLevel.LOW,
-                summary = "ИИ-анализ: звуковой сигнал питомца (уверенность $pct%). Возможна реакция на внешние звуки или ожидание кормления.",
-                audioUrl = audioUrl,
-            )
-            "purr" -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Мурчание · $durationSeconds с",
-                calmIndex = 9,
-                riskLevel = MonitorRiskLevel.NONE,
-                summary = "ИИ-анализ: мурлыканье (уверенность $pct%). Если при этом ест быстро, корм нравится и питомец не напряжён — это не тревога.",
-                audioUrl = audioUrl,
-            )
-            "meow" -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Мяуканье · $durationSeconds с",
-                calmIndex = 8,
-                riskLevel = MonitorRiskLevel.NONE,
-                summary = "ИИ-анализ: мяуканье (уверенность $pct%). Обычная вокализация, не лай и не повод для тревоги.",
-                audioUrl = audioUrl,
-            )
-            else -> MonitorSoundAiInsight(
-                eventId = eventId,
-                title = "Звуковое событие · $durationSeconds с",
-                calmIndex = 8,
-                riskLevel = MonitorRiskLevel.NONE,
-                summary = "ИИ-анализ: событие «$rawType» обработано (уверенность $pct%).",
-                audioUrl = audioUrl,
-            )
+            "chew" ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Жевание корма · $durationSeconds с",
+                    calmIndex = if (durationSeconds >= 10) 9 else 8,
+                    riskLevel = MonitorRiskLevel.NONE,
+                    summary =
+                        "ИИ-анализ: ритмичное жевание (уверенность $pct%). " +
+                            "Пищевое поведение спокойное, признаков спешки или дискомфорта нет.",
+                    audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-chew.wav",
+                )
+            "lap" ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Лакание · $durationSeconds с",
+                    calmIndex = 9,
+                    riskLevel = MonitorRiskLevel.NONE,
+                    summary = "ИИ-анализ: спокойное лакание (уверенность $pct%). Гидратация и аппетит в пределах нормы.",
+                    audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-chew.wav",
+                )
+            "cough" ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Кашель · $durationSeconds с",
+                    calmIndex = 5,
+                    riskLevel = MonitorRiskLevel.WATCH,
+                    summary =
+                        "ИИ-анализ: зафиксирован кашлевой звук (уверенность $pct%). " +
+                            "Рекомендуется прослушать запись и отследить повторения за сутки.",
+                    audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-cough.wav",
+                )
+            "bark" ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Вокализация · $durationSeconds с",
+                    calmIndex = 7,
+                    riskLevel = MonitorRiskLevel.LOW,
+                    summary =
+                        "ИИ-анализ: звуковой сигнал питомца (уверенность $pct%). " +
+                            "Возможна реакция на внешние звуки или ожидание кормления.",
+                    audioUrl = audioUrl,
+                )
+            "purr" ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Мурчание · $durationSeconds с",
+                    calmIndex = 9,
+                    riskLevel = MonitorRiskLevel.NONE,
+                    summary =
+                        "ИИ-анализ: мурлыканье (уверенность $pct%). " +
+                            "Если при этом ест быстро, корм нравится и питомец не напряжён — это не тревога.",
+                    audioUrl = audioUrl,
+                )
+            "meow" ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Мяуканье · $durationSeconds с",
+                    calmIndex = 8,
+                    riskLevel = MonitorRiskLevel.NONE,
+                    summary = "ИИ-анализ: мяуканье (уверенность $pct%). Обычная вокализация, не лай и не повод для тревоги.",
+                    audioUrl = audioUrl,
+                )
+            else ->
+                MonitorSoundAiInsight(
+                    eventId = eventId,
+                    title = "Звуковое событие · $durationSeconds с",
+                    calmIndex = 8,
+                    riskLevel = MonitorRiskLevel.NONE,
+                    summary = "ИИ-анализ: событие «$rawType» обработано (уверенность $pct%).",
+                    audioUrl = audioUrl,
+                )
         }
     }
 }
@@ -233,15 +248,17 @@ fun MonitorScreen(
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { inner ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner)
-                .padding(horizontal = Space.s4),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+                    .padding(horizontal = Space.s4),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.s2),
             ) {
@@ -261,9 +278,10 @@ fun MonitorScreen(
                         kind = BannerKind.Offline,
                     )
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
@@ -271,10 +289,11 @@ fun MonitorScreen(
                             verticalArrangement = Arrangement.spacedBy(Space.s3),
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                modifier =
+                                    Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -309,9 +328,10 @@ fun MonitorScreen(
 
                 MonitorConnectionState.STATION_OFFLINE -> {
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
@@ -319,10 +339,11 @@ fun MonitorScreen(
                             verticalArrangement = Arrangement.spacedBy(Space.s3),
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                modifier =
+                                    Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.errorContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -356,9 +377,10 @@ fun MonitorScreen(
 
                 MonitorConnectionState.SERVER_ERROR -> {
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
@@ -366,10 +388,11 @@ fun MonitorScreen(
                             verticalArrangement = Arrangement.spacedBy(Space.s3),
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                modifier =
+                                    Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.errorContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -416,9 +439,10 @@ fun MonitorScreen(
 
                 MonitorConnectionState.CONNECTING -> {
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
@@ -426,10 +450,11 @@ fun MonitorScreen(
                             verticalArrangement = Arrangement.spacedBy(Space.s3),
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                modifier =
+                                    Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(
@@ -477,10 +502,11 @@ fun MonitorScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 leadingIcon = {
                                     Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.onError),
+                                        modifier =
+                                            Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.onError),
                                     )
                                 },
                             )
@@ -513,13 +539,14 @@ fun LiveStreamAudioCard(
     val clock = "%02d:%02d".format(minutes, seconds)
     val latency = "задержка ≈ ${"%.1f".format(state.latencySeconds).replace('.', ',')} с"
 
-    val streamUrl = state.liveAudioUrl?.let { raw ->
-        if (raw.startsWith("http://") || raw.startsWith("https://")) {
-            raw
-        } else {
-            baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+    val streamUrl =
+        state.liveAudioUrl?.let { raw ->
+            if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                raw
+            } else {
+                baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+            }
         }
-    }
 
     DisposableEffect(Unit) {
         onDispose { audioController.stop() }
@@ -551,10 +578,11 @@ fun LiveStreamAudioCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -579,19 +607,21 @@ fun LiveStreamAudioCard(
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(36.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(36.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 state.waveformBars.forEach { level ->
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height((28f * level).coerceAtLeast(4f).dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .height((28f * level).coerceAtLeast(4f).dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
                     )
                 }
             }
@@ -635,24 +665,27 @@ fun SoundEventAiCard(
         onDispose { controller.stop() }
     }
 
-    val fullAudioUrl = insight.audioUrl?.let { raw ->
-        if (raw.startsWith("http://") || raw.startsWith("https://")) {
-            raw
-        } else {
-            baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+    val fullAudioUrl =
+        insight.audioUrl?.let { raw ->
+            if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                raw
+            } else {
+                baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+            }
         }
-    }
 
-    val riskTagKind = when (insight.riskLevel) {
-        MonitorRiskLevel.NONE -> TagKind.Ok
-        MonitorRiskLevel.LOW -> TagKind.Info
-        MonitorRiskLevel.WATCH -> TagKind.Warning
-    }
-    val riskLabel = when (insight.riskLevel) {
-        MonitorRiskLevel.NONE -> "Спокойно · ${insight.calmIndex}/10"
-        MonitorRiskLevel.LOW -> "Внимание · ${insight.calmIndex}/10"
-        MonitorRiskLevel.WATCH -> "Наблюдение · ${insight.calmIndex}/10"
-    }
+    val riskTagKind =
+        when (insight.riskLevel) {
+            MonitorRiskLevel.NONE -> TagKind.Ok
+            MonitorRiskLevel.LOW -> TagKind.Info
+            MonitorRiskLevel.WATCH -> TagKind.Warning
+        }
+    val riskLabel =
+        when (insight.riskLevel) {
+            MonitorRiskLevel.NONE -> "Спокойно · ${insight.calmIndex}/10"
+            MonitorRiskLevel.LOW -> "Внимание · ${insight.calmIndex}/10"
+            MonitorRiskLevel.WATCH -> "Наблюдение · ${insight.calmIndex}/10"
+        }
 
     ContentCard(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -690,31 +723,44 @@ fun SoundEventAiCard(
 
             if (showDetails) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), MaterialTheme.shapes.small)
-                        .padding(Space.s3),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                            .padding(Space.s3),
                     verticalArrangement = Arrangement.spacedBy(Space.s2),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Индекс спокойствия:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Индекс спокойствия:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Text("${insight.calmIndex} / 10", style = MaterialTheme.typography.labelMedium)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Эффективность мониторинга:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Эффективность мониторинга:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Text("94% (Высокая)", style = MaterialTheme.typography.labelMedium)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Приёмы питания и активность:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Приёмы питания и активность:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Text("3 приёма за сутки", style = MaterialTheme.typography.labelMedium)
                     }
                 }

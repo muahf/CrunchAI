@@ -44,12 +44,13 @@ import com.crunchai.presentation.ui.components.AppButton
 import com.crunchai.presentation.ui.components.AppChip
 import com.crunchai.presentation.ui.components.AppTag
 import com.crunchai.presentation.ui.components.AppTextField
-import com.crunchai.presentation.ui.components.TagKind
 import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.MainTab
+import com.crunchai.presentation.ui.components.TagKind
 import com.crunchai.presentation.ui.theme.Space
 import com.example.crunchai.domain.model.Species
+
 @Composable
 fun PetProfileRoute(
     onNavigateToHome: () -> Unit,
@@ -61,9 +62,10 @@ fun PetProfileRoute(
     val photoPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
-                val bytes = runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }.getOrNull()
+                val bytes =
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }.getOrNull()
                 if (bytes != null && bytes.isNotEmpty()) {
                     viewModel.onPhotoBytes(bytes)
                 } else {
@@ -86,6 +88,7 @@ fun PetProfileRoute(
         onNavigateToDiary = onNavigateToDiary,
     )
 }
+
 @Composable
 fun PetProfileScreen(
     state: PetProfileUiState,
@@ -101,21 +104,22 @@ fun PetProfileScreen(
 ) {
     val enabled = !state.isSaving
     val context = LocalContext.current
-    val petImageBitmap = remember(state.photoUri) {
-        state.photoUri?.let { uriStr ->
-            runCatching {
-                val bitmap =
-                    if (uriStr.startsWith("content:") || uriStr.startsWith("file:")) {
-                        context.contentResolver.openInputStream(android.net.Uri.parse(uriStr))?.use {
-                            android.graphics.BitmapFactory.decodeStream(it)
+    val petImageBitmap =
+        remember(state.photoUri) {
+            state.photoUri?.let { uriStr ->
+                runCatching {
+                    val bitmap =
+                        if (uriStr.startsWith("content:") || uriStr.startsWith("file:")) {
+                            context.contentResolver.openInputStream(android.net.Uri.parse(uriStr))?.use {
+                                android.graphics.BitmapFactory.decodeStream(it)
+                            }
+                        } else {
+                            android.graphics.BitmapFactory.decodeFile(uriStr)
                         }
-                    } else {
-                        android.graphics.BitmapFactory.decodeFile(uriStr)
-                    }
-                bitmap?.asImageBitmap()
-            }.getOrNull()
+                    bitmap?.asImageBitmap()
+                }.getOrNull()
+            }
         }
-    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -339,6 +343,7 @@ fun PetProfileScreen(
         }
     }
 }
+
 @Composable
 private fun BodyScoreButton(
     score: Int,
