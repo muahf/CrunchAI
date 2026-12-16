@@ -39,7 +39,7 @@ android {
             buildConfigField("String", "BASE_URL", "\"https://crusader-booting-uncheck.ngrok-free.dev/api/v1/\"")
         }
         release {
-            buildConfigField("String", "BASE_URL", "\"https://api.crunchai.example.com/api/v1/\"")
+            buildConfigField("String", "BASE_URL", "\"https://crusader-booting-uncheck.ngrok-free.dev/api/v1/\"")
         }
     }
 }
