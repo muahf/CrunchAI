@@ -1,6 +1,11 @@
 # CrunchAI
 
+[![CI](https://github.com/muahf/CrunchAI/actions/workflows/server-tests.yml/badge.svg?branch=develop)](https://github.com/muahf/CrunchAI/actions/workflows/server-tests.yml)
+[![Release](https://github.com/muahf/CrunchAI/actions/workflows/android-release.yml/badge.svg)](https://github.com/muahf/CrunchAI/actions/workflows/android-release.yml)
+
 Мобильное приложение для удалённого контроля питания домашнего питомца по звуку и фото. Не требует умных мисок и других приборов: достаточно двух смартфонов.
+
+Версия приложения: **1.0.0** (`versionCode` 1). Иконка — котёнок с миской.
 
 ## Проблема
 
@@ -85,6 +90,30 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```bash
 adb reverse tcp:8000 tcp:8000
 ```
+
+## Release APK
+
+Подписанный APK с R8 собирается локально и по тегу `v*` в GitHub Actions.
+
+Локально, из `CrunchAppAI/`:
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+Ключ подписи лежит в `keystore/crunchai-release.jks` и описан в `keystore.properties`. Оба файла не коммитятся. В CI те же значения передаются секретами `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+
+Готовый файл: `CrunchAppAI/app/build/outputs/apk/release/app-release.apk`.
+
+Скачать опубликованную сборку (после тега) можно по QR-коду. Он ведёт на [последний GitHub Release](https://github.com/muahf/CrunchAI/releases/latest).
+
+![QR на скачивание APK](docs/release-download-qr.png)
+
+Release-сборка ходит на тот же адрес API, что и отладочная (`BASE_URL` в `data/build.gradle.kts`). Если ngrok-адрес сменился, его нужно обновить и пересобрать APK.
+
+## Скриншоты и документация
+
+Макеты экранов: `docs/06-screens.docx`. Архитектура: `docs/04-architecture_updated.docx`. Стек: `docs/03-stack_updated.docx`. Тест-план: `docs/25-app-testing.docx`. API: `server/openapi.yaml`.
 
 ## Структура репозитория
 

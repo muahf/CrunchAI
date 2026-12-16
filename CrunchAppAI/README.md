@@ -1,6 +1,9 @@
 # CrunchAI — Android Application
 
-Мобильное приложение для удалённого контроля питания домашнего питомца по звуку и фото (Jetpack Compose, Clean Architecture, Kotlin Coroutines, Hilt DI).
+[![CI](https://github.com/muahf/CrunchAI/actions/workflows/server-tests.yml/badge.svg?branch=develop)](https://github.com/muahf/CrunchAI/actions/workflows/server-tests.yml)
+[![Release](https://github.com/muahf/CrunchAI/actions/workflows/android-release.yml/badge.svg)](https://github.com/muahf/CrunchAI/actions/workflows/android-release.yml)
+
+Мобильное приложение для удалённого контроля питания домашнего питомца по звуку и фото (Jetpack Compose, Clean Architecture, Kotlin Coroutines, Hilt DI). Версия **1.0.0**.
 
 ## Технологический стек (Stack)
 
@@ -31,6 +34,16 @@
    ```bash
    ./gradlew assembleDebug
    ```
+
+## Release
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+Нужен локальный `keystore.properties` (не коммитится). CI собирает тот же APK по тегу `v*` и публикует его в GitHub Release. QR на скачивание: `../docs/release-download-qr.png`.
+
+Документация: `docs/04-architecture_updated.docx`, `docs/03-stack_updated.docx`, `docs/25-app-testing.docx`, `server/openapi.yaml`. Макеты экранов: `docs/06-screens.docx`.
 
 ## Тестирование
 
