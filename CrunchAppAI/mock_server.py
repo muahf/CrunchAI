@@ -8,8 +8,9 @@
     python mock_server.py
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import HTTPServer, BaseHTTPRequestHandler
+import hashlib
 import json
 import os
 import re
@@ -20,12 +21,33 @@ from urllib.parse import urlparse, parse_qs
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(BASE_DIR, "meals_state.json")
+USERS_STATE_FILE = os.path.join(BASE_DIR, "users_state.json")
 AUDIO_DIR = os.path.join(BASE_DIR, "audio_clips")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
 
 def now_iso_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def load_users() -> dict[str, str]:
+    if os.path.exists(USERS_STATE_FILE):
+        try:
+            with open(USERS_STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {"owner@example.com": "12345678"}
+
+
+def save_users(users: dict[str, str]) -> None:
+    try:
+        with open(USERS_STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(users, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        print(f"[WARN] Не удалось сохранить {USERS_STATE_FILE}: {e}")
 
 
 DEFAULT_MEALS = []
@@ -128,7 +150,7 @@ if os.path.exists(STATE_FILE):
 
 MEALS_STORE: list[dict] = []
 EVENTS_STORE: list[dict] = []
-USERS_STORE: dict[str, str] = {"owner@example.com": "12345678"}
+USERS_STORE: dict[str, str] = load_users()
 ACTIVE_SESSION: dict = {
     "station_online": False,
     "station_name": "Станция Кухня",
@@ -447,6 +469,7 @@ class MockApiHandler(BaseHTTPRequestHandler):
                 return
 
             USERS_STORE[email] = password
+            save_users(USERS_STORE)
             MEALS_STORE.clear()
             EVENTS_STORE.clear()
             if os.path.exists(STATE_FILE):
