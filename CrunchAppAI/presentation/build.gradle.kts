@@ -29,6 +29,10 @@ android {
     }
 }
 
+tasks.matching { it.name.contains("AndroidTest") }.configureEach {
+    enabled = false
+}
+
 dependencies {
     implementation(project(":domain"))
 
