@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MealEntity::class,
         AnomalyEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = false,
 )
 abstract class CrunchDatabase : RoomDatabase() {
@@ -27,6 +27,21 @@ abstract class CrunchDatabase : RoomDatabase() {
             object : Migration(1, 2) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE pets ADD COLUMN notes TEXT")
+                }
+            }
+
+        val MIGRATION_2_3 =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE pets ADD COLUMN photoUrl TEXT")
+                }
+            }
+
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE sound_events ADD COLUMN audioUrl TEXT")
+                    db.execSQL("ALTER TABLE sound_events ADD COLUMN summary TEXT")
                 }
             }
     }

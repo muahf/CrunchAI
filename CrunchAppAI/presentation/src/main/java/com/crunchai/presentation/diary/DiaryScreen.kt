@@ -22,15 +22,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,11 +42,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
 import com.crunchai.presentation.ui.components.AppBanner
+import com.crunchai.presentation.ui.components.AppBottomBar
 import com.crunchai.presentation.ui.components.AppButton
 import com.crunchai.presentation.ui.components.AppTag
 import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
+import com.crunchai.presentation.ui.components.MainTab
+import java.io.InputStreamReader
 import com.crunchai.presentation.ui.components.TagKind
 import com.crunchai.presentation.ui.theme.Space
 import com.example.crunchai.domain.model.Anomaly
@@ -58,28 +65,84 @@ import java.util.Locale
 @Composable
 fun DiaryRoute(
     onNavigateToHome: () -> Unit,
+    onNavigateToPet: () -> Unit,
     viewModel: DiaryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var exportMessage by remember { mutableStateOf<String?>(null) }
 
     DiaryScreen(
         state = state,
+        exportMessage = exportMessage,
         onSelectPeriod = viewModel::selectPeriod,
+        onSelectLifestyle = viewModel::selectLifestyle,
         onRetry = viewModel::retry,
         onToggleErrorDetails = viewModel::toggleErrorDetails,
         onOpenHome = onNavigateToHome,
+        onNavigateToPet = onNavigateToPet,
+        onExportClick = {
+            runCatching {
+                val saved = saveVetReport(context, viewModel.buildVetReportText())
+                android.widget.Toast.makeText(context, "Отчёт сохранён: $saved", android.widget.Toast.LENGTH_LONG).show()
+                exportMessage = "Отчёт для ветеринара сохранён: $saved"
+            }.onFailure { e ->
+                android.widget.Toast.makeText(context, "Ошибка сохранения: ${e.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
+                exportMessage = "Ошибка сохранения: ${e.localizedMessage}"
+            }
+        },
     )
+}
+
+private fun saveVetReport(context: android.content.Context, text: String): String {
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    if (bytes.isEmpty()) error("Текст отчёта пуст")
+    val name = "vet_report_crunchai.txt"
+    val local = java.io.File(context.filesDir, name)
+    local.writeBytes(bytes)
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        if (uri != null) {
+            val stream = resolver.openOutputStream(uri) ?: error("Не удалось открыть файл в Загрузках")
+            stream.use { it.write(bytes) }
+            values.clear()
+            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            return "Загрузки/$name"
+        }
+    }
+    return local.absolutePath
 }
 
 @Composable
 fun DiaryScreen(
     state: DiaryUiState,
+    exportMessage: String? = null,
     onSelectPeriod: (DiaryPeriod) -> Unit,
+    onSelectLifestyle: (PetLifestyle) -> Unit = {},
     onRetry: () -> Unit,
     onToggleErrorDetails: () -> Unit,
     onOpenHome: () -> Unit,
+    onNavigateToPet: () -> Unit,
+    onExportClick: () -> Unit,
 ) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { inner ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            AppBottomBar(
+                selected = MainTab.Diary,
+                onHome = onOpenHome,
+                onDiary = {},
+                onPet = onNavigateToPet,
+            )
+        },
+    ) { inner ->
         Column(
             modifier =
                 Modifier
@@ -96,11 +159,35 @@ fun DiaryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(text = "Дневник", style = MaterialTheme.typography.headlineMedium)
-                Icon(
-                    painter = painterResource(R.drawable.pdf),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                IconButton(onClick = onExportClick) {
+                    Icon(
+                        painter = painterResource(R.drawable.pdf),
+                        contentDescription = "Экспорт отчёта для ветеринара",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            exportMessage?.let { msg ->
+                ContentCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(Space.s3),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.pdf),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Space.s2))
             }
 
             if (state.isOfflineBannerVisible) {
@@ -126,6 +213,7 @@ fun DiaryScreen(
                     DiaryDataContent(
                         state = state,
                         onSelectPeriod = onSelectPeriod,
+                        onSelectLifestyle = onSelectLifestyle,
                     )
             }
         }
@@ -136,6 +224,7 @@ fun DiaryScreen(
 private fun DiaryDataContent(
     state: DiaryUiState,
     onSelectPeriod: (DiaryPeriod) -> Unit,
+    onSelectLifestyle: (PetLifestyle) -> Unit,
 ) {
     val zoneId = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zoneId) }
@@ -185,9 +274,12 @@ private fun DiaryDataContent(
                     modifier = Modifier.padding(top = Space.s1),
                 )
             }
+            item {
+                PortionGuideCard(state = state, onSelectLifestyle = onSelectLifestyle)
+            }
 
             items(recentMeals, key = { it.id }) { meal ->
-                MealItemCard(meal = meal, zoneId = zoneId)
+                MealItemCard(meal = meal, zoneId = zoneId, heardPurr = state.heardPurr)
             }
         }
     }
@@ -372,9 +464,87 @@ private fun AnomaliesCard(
 }
 
 @Composable
+private fun PortionGuideCard(
+    state: DiaryUiState,
+    onSelectLifestyle: (PetLifestyle) -> Unit,
+) {
+    val text = portionGuideText(
+        species = state.species,
+        weightKg = state.weightKg,
+        bodyScore = state.bodyScore,
+        meals = state.meals,
+        anomalies = state.anomalies,
+        heardPurr = state.heardPurr,
+        activeSounds = state.activeSounds,
+        lifestyle = state.lifestyle,
+    )
+    ContentCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(Space.s4),
+            verticalArrangement = Arrangement.spacedBy(Space.s2),
+        ) {
+            Text(text = "Порция на день", style = MaterialTheme.typography.titleMedium)
+            LifestylePicker(selected = state.lifestyle, onSelect = onSelectLifestyle)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LifestylePicker(
+    selected: PetLifestyle,
+    onSelect: (PetLifestyle) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(2.dp),
+    ) {
+        PetLifestyle.entries.forEach { lifestyle ->
+            val active = lifestyle == selected
+            val label = when (lifestyle) {
+                PetLifestyle.RESTFUL -> "Лежебока"
+                PetLifestyle.TYPICAL -> "Обычно"
+                PetLifestyle.ACTIVE -> "Активный"
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (active) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    .clickable { onSelect(lifestyle) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (active) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MealItemCard(
     meal: Meal,
     zoneId: ZoneId,
+    heardPurr: Boolean,
 ) {
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val timeText =
@@ -382,8 +552,9 @@ private fun MealItemCard(
             meal.startedAt.atZone(zoneId).toLocalTime().format(timeFormatter)
         }
     val minutes = ((meal.durationSeconds + 59) / 60).coerceAtLeast(1)
-    val calmLabel = if (meal.calmIndex >= 70) "Спокойно" else "Быстро"
-    val calmKind = if (meal.calmIndex >= 70) TagKind.Info else TagKind.Warning
+    val calm = isCalmMeal(meal.calmIndex)
+    val calmLabel = if (calm) "Спокойно" else "Быстро"
+    val calmKind = if (calm) TagKind.Info else TagKind.Warning
 
     ContentCard(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -415,7 +586,7 @@ private fun MealItemCard(
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = "Приём пищи",
+                    text = mealPaceNote(meal.calmIndex, heardPurr),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

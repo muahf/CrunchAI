@@ -13,6 +13,9 @@ enum class FoodAnalysisMode { BOWL, LABEL }
  */
 sealed interface CrunchDestination {
     @Serializable
+    data object Splash : CrunchDestination
+
+    @Serializable
     data object Home : CrunchDestination
 
     @Serializable

@@ -8,6 +8,9 @@
     <string name="cd_scan_qr">Сканировать QR-код</string>
     <string name="cd_station_info">Сопряжение и информация</string>
     <string name="cd_microphone">Микрофон</string>
+    <string name="cd_no_network">Нет сети</string>
+    <string name="cd_warning">Предупреждение</string>
+    <string name="cd_refresh">Повторить</string>
     <string name="cd_camera">Камера</string>
     <string name="cd_pet">Питомец</string>
     <string name="error_title">Не удалось загрузить</string>

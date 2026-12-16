@@ -7,6 +7,8 @@ import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.Pet
 import com.example.crunchai.domain.model.Species
+import com.example.crunchai.domain.port.PhotoFileStore
+import com.example.crunchai.domain.usecase.ObserveAccountEmailUseCase
 import com.example.crunchai.domain.usecase.ObservePetUseCase
 import com.example.crunchai.domain.usecase.SavePetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +28,8 @@ class PetProfileViewModel
     constructor(
         private val observePet: ObservePetUseCase,
         private val savePetProfile: SavePetProfileUseCase,
+        private val observeAccountEmail: ObserveAccountEmailUseCase? = null,
+        private val photoFileStore: PhotoFileStore = PhotoFileStore.Empty,
     ) : ViewModel() {
         private val _state = MutableStateFlow(PetProfileUiState())
         val state: StateFlow<PetProfileUiState> = _state.asStateFlow()
@@ -33,6 +37,21 @@ class PetProfileViewModel
         private var initializedFromDb = false
 
         init {
+            observeUserEmail()
+            observePetProfile()
+        }
+
+        private fun observeUserEmail() {
+            if (observeAccountEmail != null) {
+                viewModelScope.launch {
+                    observeAccountEmail().collect { email ->
+                        _state.update { it.copy(userEmail = email) }
+                    }
+                }
+            }
+        }
+
+        private fun observePetProfile() {
             viewModelScope.launch {
                 observePet().collect { pet ->
                     if (pet != null && !initializedFromDb) {
@@ -45,6 +64,7 @@ class PetProfileViewModel
                                 ageYearsInput = pet.ageMonths?.let { m -> formatYearsFromMonths(m) } ?: "",
                                 weightKgInput = pet.weightKg?.let { w -> String.format(Locale.US, "%.1f", w) } ?: "",
                                 bodyScore = pet.bodyScore,
+                                photoUri = pet.photoUrl,
                             )
                         }
                     }
@@ -83,6 +103,14 @@ class PetProfileViewModel
 
         fun onPhotoSelected(uri: String) = _state.update { it.copy(photoUri = uri, saveSuccess = false) }
 
+        /** Копирует выбранное фото в файлы приложения и запоминает путь. */
+        fun onPhotoBytes(bytes: ByteArray) {
+            if (bytes.isEmpty()) return
+            photoFileStore.write(PET_PHOTO, bytes)
+            val stored = photoFileStore.path(PET_PHOTO) ?: return
+            _state.update { it.copy(photoUri = stored, saveSuccess = false) }
+        }
+
         fun save() {
             val s = _state.value
             if (s.isSaving) return
@@ -116,6 +144,7 @@ class PetProfileViewModel
                     ageMonths = parsedAgeMonths,
                     weightKg = parsedWeight,
                     bodyScore = s.bodyScore,
+                    photoUrl = s.photoUri,
                 )
 
             _state.update { it.copy(isSaving = true, fieldErrors = emptyMap(), serverError = null, saveSuccess = false) }
@@ -178,4 +207,8 @@ class PetProfileViewModel
             } else {
                 String.format(Locale.US, "%.1f", months / 12.0)
             }
+
+        private companion object {
+            const val PET_PHOTO = "pet_photo.jpg"
+        }
     }

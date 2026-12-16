@@ -99,10 +99,12 @@ fun PairingRoute(
         }
 
     LaunchedEffect(state.role, state.pairKey) {
-        if (state.role == DeviceRole.STATION && state.pairKey != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val wantsAlerts = state.role == DeviceRole.OBSERVER ||
+            (state.role == DeviceRole.STATION && state.pairKey != null)
+        if (wantsAlerts && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted =
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
+                        PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 showNotifDialog = true
             }
@@ -113,7 +115,7 @@ fun PairingRoute(
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
+                    PackageManager.PERMISSION_GRANTED,
         )
     }
     var showCameraDialog by remember { mutableStateOf(false) }
@@ -185,7 +187,7 @@ fun PairingRoute(
 // ЭКРАН 01 · ПРИВЯЗКА: СТАНЦИЯ (генерация QR-кода)
 // =====================================================================
 @Composable
-private fun StationPairingScreen(
+internal fun StationPairingScreen(
     state: PairingUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -459,7 +461,7 @@ private fun StationPairingScreen(
 // ЭКРАН 02 · ПРИВЯЗКА: НАБЛЮДАТЕЛЬ (сканирование QR / ввод кода)
 // =====================================================================
 @Composable
-private fun ObserverPairingScreen(
+internal fun ObserverPairingScreen(
     state: PairingUiState,
     hasCameraPermission: Boolean,
     onBack: () -> Unit,
@@ -631,7 +633,7 @@ private fun ObserverPairingScreen(
                                 .fillMaxWidth()
                                 .height(340.dp)
                                 .clip(MaterialTheme.shapes.large)
-                                .background(Color(0xFF141816)),
+                                .background(MaterialTheme.colorScheme.inverseSurface),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (hasCameraPermission && state.observerState == ObserverScanState.SCANNING) {
@@ -641,12 +643,12 @@ private fun ObserverPairingScreen(
                             modifier =
                                 Modifier
                                     .size(180.dp)
-                                    .border(BorderStroke(2.dp, Color.White), RoundedCornerShape(16.dp)),
+                                    .border(BorderStroke(2.dp, MaterialTheme.colorScheme.inverseOnSurface), RoundedCornerShape(16.dp)),
                         )
                         Text(
                             text = overlayText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
                             textAlign = TextAlign.Center,
                             modifier =
                                 Modifier

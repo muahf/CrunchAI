@@ -4,7 +4,6 @@ import com.example.crunchai.domain.common.DomainError
 
 /** Проверка email и пароля. Правила такие же, как на сервере: пароль 8–72 символа. */
 object CredentialsValidator {
-    private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
     const val MIN_PASSWORD = 8
     const val MAX_PASSWORD = 72
 
@@ -12,7 +11,7 @@ object CredentialsValidator {
         val email = raw.trim()
         return when {
             email.isEmpty() -> DomainError.Validation("email", "Введите email")
-            email.length > 254 || !EMAIL.matches(email) -> DomainError.Validation("email", "Введите email вида name@mail.ru")
+            !email.contains("@") || !email.substringAfter("@").contains(".") -> DomainError.Validation("email", "Введите email вида name@mail.ru")
             else -> null
         }
     }

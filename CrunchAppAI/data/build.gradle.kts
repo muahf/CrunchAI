@@ -29,10 +29,14 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        noCompress += "tflite"
+    }
+
     buildTypes {
         debug {
-            // 10.0.2.2 — это «компьютер» для эмулятора Android, 192.168.1.8 — IP в локальном Wi-Fi
-            buildConfigField("String", "BASE_URL", "\"http://192.168.1.8:8000/api/v1/\"")
+            // Ваш активный ngrok URL
+            buildConfigField("String", "BASE_URL", "\"https://crusader-booting-uncheck.ngrok-free.dev/api/v1/\"")
         }
         release {
             buildConfigField("String", "BASE_URL", "\"https://api.crunchai.example.com/api/v1/\"")
@@ -61,6 +65,7 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.tensorflow.lite)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     testImplementation(libs.junit)

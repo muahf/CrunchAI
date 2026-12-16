@@ -1,5 +1,4 @@
 package com.crunchai.data.remote.network
-
 import com.crunchai.data.remote.interceptor.NoConnectivityException
 import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
@@ -11,7 +10,6 @@ import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
-
 suspend inline fun <T> safeApiCall(crossinline block: suspend () -> T): DomainResult<T> {
     return try {
         DomainResult.Success(block())
@@ -27,22 +25,20 @@ suspend inline fun <T> safeApiCall(crossinline block: suspend () -> T): DomainRe
         DomainResult.Failure(mapHttpException(e))
     } catch (e: SerializationException) {
         DomainResult.Failure(DomainError.Server("Ошибка формата ответа сервера"))
+    } catch (e: Exception) {
+        DomainResult.Failure(DomainError.Unknown(e))
     }
 }
-
 /** Ошибка сервера: {"error":{"code":"pairing_key_expired","message":"...","request_id":"..."}} */
 @Serializable
 data class ErrorEnvelopeDto(val error: ErrorBodyDto)
-
 @Serializable
 data class ErrorBodyDto(
     val code: String = "",
     val message: String = "",
     @SerialName("request_id") val requestId: String? = null,
 )
-
 private val errorJson = Json { ignoreUnknownKeys = true }
-
 /** Достаёт «code» и «message» из тела ответа; если тело не наше — null. */
 internal fun HttpException.serverError(): ErrorBodyDto? =
     try {
@@ -50,7 +46,6 @@ internal fun HttpException.serverError(): ErrorBodyDto? =
     } catch (e: Exception) {
         null
     }
-
 fun mapHttpException(e: HttpException): DomainError {
     val server = e.serverError()
     val text = server?.message?.takeIf { it.isNotBlank() }

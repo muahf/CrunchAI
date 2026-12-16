@@ -9,7 +9,9 @@ import com.example.crunchai.domain.model.PhotoKind
 import com.example.crunchai.domain.model.SoundEvent
 import com.example.crunchai.domain.model.SyncReport
 import com.example.crunchai.domain.model.SyncStatus
+import com.example.crunchai.domain.model.LiveStationStatus
 import com.example.crunchai.domain.port.AudioChunk
+import com.example.crunchai.domain.port.AudioClipEncoder
 import com.example.crunchai.domain.port.AudioRecorder
 import com.example.crunchai.domain.port.Classification
 import com.example.crunchai.domain.port.PhotoCapturer
@@ -19,6 +21,7 @@ import com.example.crunchai.domain.repository.DiaryRepository
 import com.example.crunchai.domain.repository.EventSyncRepository
 import com.example.crunchai.domain.repository.FoodAnalysisRepository
 import com.example.crunchai.domain.repository.SoundEventRepository
+import com.example.crunchai.domain.repository.SoundFeedRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -51,6 +54,30 @@ class FakeSoundEventRepository : SoundEventRepository {
             }
         }
     }
+}
+
+class FakeAudioClipEncoder : AudioClipEncoder {
+    override fun encodeWav(samples: FloatArray): ByteArray = ByteArray(samples.size)
+}
+
+class FakeSoundFeedRepository : SoundFeedRepository {
+    val liveChunks = mutableListOf<ByteArray>()
+    val uploaded = mutableListOf<SoundEvent>()
+
+    override suspend fun uploadEventClip(event: SoundEvent, wav: ByteArray): DomainResult<String> {
+        uploaded.add(event)
+        return DomainResult.Success("/api/v1/media/audio/${event.id}.wav")
+    }
+
+    override suspend fun publishLiveChunk(wav: ByteArray): DomainResult<Unit> {
+        liveChunks.add(wav)
+        return DomainResult.Success(Unit)
+    }
+
+    override suspend fun liveStatus(): DomainResult<LiveStationStatus> =
+        DomainResult.Success(LiveStationStatus(online = true, audioUrl = "/api/v1/media/audio/live.wav"))
+
+    override suspend fun listRecentSounds(): DomainResult<List<SoundEvent>> = DomainResult.Success(emptyList())
 }
 
 class FakeEventSyncRepository(

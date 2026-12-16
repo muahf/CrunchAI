@@ -5,14 +5,17 @@ import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.SoundEvent
 import com.example.crunchai.domain.model.SoundType
 import com.example.crunchai.domain.model.SyncReport
+import com.example.crunchai.domain.model.LiveStationStatus
 import com.example.crunchai.domain.port.AlertNotifier
 import com.example.crunchai.domain.port.AudioChunk
+import com.example.crunchai.domain.port.AudioClipEncoder
 import com.example.crunchai.domain.port.BackgroundSyncScheduler
 import com.example.crunchai.domain.port.AudioRecorder
 import com.example.crunchai.domain.port.Classification
 import com.example.crunchai.domain.port.SoundClassifier
 import com.example.crunchai.domain.repository.EventSyncRepository
 import com.example.crunchai.domain.repository.SoundEventRepository
+import com.example.crunchai.domain.repository.SoundFeedRepository
 import com.example.crunchai.domain.usecase.MonitorSoundsUseCase
 import com.example.crunchai.domain.usecase.SyncPendingEventsUseCase
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +69,7 @@ class StationViewModelTest {
             assertTrue(vm.uiState.value.isListening)
             assertFalse(vm.uiState.value.isOffline)
             assertNull(vm.uiState.value.syncError)
+            vm.toggleListening()
         }
 
     @Test
@@ -96,13 +100,13 @@ class StationViewModelTest {
             runCurrent()
 
             chunksFlow.emit(sampleChunk("2026-12-04T08:30:00Z"))
-            advanceUntilIdle()
+            runCurrent()
             assertEquals(1, localRepo.saved.size)
             assertEquals(SoundType.CHEW, localRepo.saved.first().type)
             assertEquals(listOf(localRepo.saved.first().id), localRepo.markedSentIds)
 
             chunksFlow.emit(sampleChunk("2026-12-04T08:31:00Z"))
-            advanceUntilIdle()
+            runCurrent()
 
             val events = vm.uiState.value.events
             assertEquals(2, events.size)
@@ -110,6 +114,7 @@ class StationViewModelTest {
             assertEquals(StationSoundKind.SILENCE, events[0].kind)
             assertEquals(StationSoundKind.CHEW, events[1].kind)
             assertEquals(0, vm.uiState.value.pendingEventsCount)
+            vm.toggleListening()
         }
 
     @Test
@@ -136,7 +141,7 @@ class StationViewModelTest {
             runCurrent()
 
             chunksFlow.emit(sampleChunk("2026-12-04T08:32:00Z"))
-            advanceUntilIdle()
+            runCurrent()
 
             assertTrue(vm.uiState.value.isOffline)
             assertNull(vm.uiState.value.syncError)
@@ -144,11 +149,12 @@ class StationViewModelTest {
 
             shouldFail = false
             vm.onRetrySync()
-            advanceUntilIdle()
+            runCurrent()
 
             assertFalse(vm.uiState.value.isOffline)
             assertNull(vm.uiState.value.syncError)
             assertEquals(0, vm.uiState.value.pendingEventsCount)
+            vm.toggleListening()
         }
 
     @Test
@@ -168,6 +174,7 @@ class StationViewModelTest {
             vm.toggleListening()
             runCurrent()
             assertTrue(vm.uiState.value.isListening)
+            vm.toggleListening()
         }
 
     private fun sampleChunk(isoTimestamp: String): AudioChunk =
@@ -187,6 +194,10 @@ class StationViewModelTest {
                 recorder = FakeAudioRecorder(chunksFlow),
                 classifier = classifier,
                 repository = localRepo,
+                clipEncoder = object : AudioClipEncoder {
+                    override fun encodeWav(samples: FloatArray): ByteArray = ByteArray(0)
+                },
+                soundFeed = NoOpSoundFeed(),
             )
         return StationViewModel(
             monitorSoundsUseCase = monitorUseCase,
@@ -194,6 +205,20 @@ class StationViewModelTest {
             syncScheduler = NoOpSyncScheduler(),
             alertNotifier = NoOpAlertNotifier(),
         )
+    }
+
+    private class NoOpSoundFeed : SoundFeedRepository {
+        override suspend fun uploadEventClip(
+            event: SoundEvent,
+            wav: ByteArray,
+        ) = DomainResult.Success("")
+
+        override suspend fun publishLiveChunk(wav: ByteArray) = DomainResult.Success(Unit)
+
+        override suspend fun liveStatus() =
+            DomainResult.Success(LiveStationStatus(online = true, audioUrl = null))
+
+        override suspend fun listRecentSounds() = DomainResult.Success(emptyList<SoundEvent>())
     }
 
     private class FakeAudioRecorder(
@@ -235,7 +260,10 @@ class StationViewModelTest {
             type: SoundType,
             title: String,
             body: String,
+            notificationId: Int,
         ) = Unit
+
+        override fun notifyReminder(title: String, body: String) = Unit
     }
 
     private class FakeEventSyncRepository(

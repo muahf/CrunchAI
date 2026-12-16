@@ -23,7 +23,7 @@ data class ErrorBodyDto(
 // ---------- Звуки ----------
 
 // UUID, его создаёт телефон
-// type: "cough" | "chew" | "lap" | "bark" | "other" (строчными!)
+// type: "cough" | "chew" | "lap" | "bark" | "purr" | "meow" | "other" (строчными!)
 // started_at: 2026-11-25T10:00:00Z
 // duration: секунды, 0..600 (раньше было duration_seconds)
 @Serializable
@@ -33,6 +33,8 @@ data class SoundEventDto(
     val confidence: Double,
     @SerialName("started_at") val startedAt: String,
     val duration: Int,
+    @SerialName("audio_url") val audioUrl: String? = null,
+    @SerialName("ai_summary") val aiSummary: String? = null,
 )
 
 @Serializable
@@ -102,6 +104,7 @@ data class AuthRequestDto(
     val password: String,
     val role: String,
     @SerialName("device_name") val deviceName: String,
+    @SerialName("account_type") val accountType: String = "email",
 )
 
 @Serializable
@@ -113,7 +116,11 @@ data class AuthResponseDto(
 )
 
 @Serializable
-data class AuthUserDto(val id: String, val email: String)
+data class AuthUserDto(
+    val id: String,
+    val email: String,
+    @SerialName("account_type") val accountType: String = "email",
+)
 
 @Serializable
 data class AuthDeviceDto(val id: String, val role: String, val name: String)
@@ -129,4 +136,23 @@ data class PetDto(
     @SerialName("age_month") val ageMonth: Int? = null,
     @SerialName("weight_kg") val weightKg: Double? = null,
     @SerialName("body_score") val bodyScore: Int? = null,
+    @SerialName("photo_url") val photoUrl: String? = null,
+)
+
+@Serializable
+data class PetPhotoResponseDto(
+    @SerialName("photo_url") val photoUrl: String,
+)
+
+@Serializable
+data class LiveStatusDto(
+    val online: Boolean = false,
+    @SerialName("audio_url") val audioUrl: String? = null,
+)
+
+@Serializable
+data class AudioUploadResponseDto(
+    val id: String? = null,
+    val type: String? = null,
+    @SerialName("audio_url") val audioUrl: String? = null,
 )

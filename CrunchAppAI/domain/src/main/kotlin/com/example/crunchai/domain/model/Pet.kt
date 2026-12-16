@@ -10,4 +10,5 @@ data class Pet(
     val ageMonths: Int? = null,
     val weightKg: Double? = null,
     val bodyScore: Int? = null,   // оценка кондиции 1..9
+    val photoUrl: String? = null,
 )

@@ -29,21 +29,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
 import com.crunchai.presentation.common.formatTime
+import com.crunchai.presentation.permissions.HardwareAvailability
+import com.crunchai.presentation.permissions.PermissionStatus
+import com.crunchai.presentation.permissions.rememberRuntimePermission
 import com.crunchai.presentation.ui.components.AppBanner
 import com.crunchai.presentation.ui.components.AppButton
 import com.crunchai.presentation.ui.components.AppTag
@@ -51,9 +55,6 @@ import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
 import com.crunchai.presentation.ui.components.TagKind
-import com.crunchai.presentation.permissions.HardwareAvailability
-import com.crunchai.presentation.permissions.PermissionStatus
-import com.crunchai.presentation.permissions.rememberRuntimePermission
 import com.crunchai.presentation.ui.theme.LocalThemeController
 import com.crunchai.presentation.ui.theme.Space
 import java.time.ZoneId
@@ -157,7 +158,10 @@ fun StationScreen(
                 )
                 LocalThemeController.current?.let { theme ->
                     IconButton(onClick = theme.toggle) {
-                        Icon(painterResource(R.drawable.ic_theme), contentDescription = stringResource(R.string.cd_toggle_theme))
+                        Icon(
+                            painter = painterResource(R.drawable.ic_theme),
+                            contentDescription = stringResource(R.string.cd_toggle_theme),
+                        )
                     }
                 }
                 IconButton(onClick = onInfoClick) {
@@ -401,13 +405,22 @@ private fun StationEventRow(
         when (event.kind) {
             StationSoundKind.COUGH ->
                 event.durationSeconds?.let { "Кашель ($it с)" } ?: "Кашель"
+            StationSoundKind.BARK ->
+                event.durationSeconds?.let { "Лай ($it с)" } ?: "Лай"
+            StationSoundKind.PURR ->
+                event.durationSeconds?.let { "Мурчание ($it с)" } ?: "Мурчание"
+            StationSoundKind.MEOW ->
+                event.durationSeconds?.let { "Мяуканье ($it с)" } ?: "Мяуканье"
             StationSoundKind.SILENCE -> "Тишина"
             StationSoundKind.CHEW -> "Чавканье"
             StationSoundKind.CRUNCH -> "Хруст"
             StationSoundKind.LAP -> "Лакание"
         }
     val confidenceText = String.format(Locale.US, "%.2f", event.confidence)
-    val tagKind = if (event.kind == StationSoundKind.COUGH) TagKind.Warning else TagKind.Ok
+    val tagKind = when (event.kind) {
+        StationSoundKind.COUGH, StationSoundKind.BARK -> TagKind.Warning
+        else -> TagKind.Ok
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Space.s1),

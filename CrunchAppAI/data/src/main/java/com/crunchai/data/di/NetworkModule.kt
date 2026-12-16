@@ -43,6 +43,14 @@ object NetworkModule {
         return OkHttpClient.Builder()
             .addInterceptor(connectivity)
             .addInterceptor(auth)
+            .addInterceptor { chain ->
+                val request =
+                    chain.request()
+                        .newBuilder()
+                        .addHeader("ngrok-skip-browser-warning", "true")
+                        .build()
+                chain.proceed(request)
+            }
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS) // анализ фото через Gemini бывает долгим

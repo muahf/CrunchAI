@@ -7,4 +7,7 @@ data class UserSession(
     val deviceId: String,
     val role: DeviceRole,
     val token: String,
+    val accountType: String = ACCOUNT_TYPE_EMAIL,
 )
+
+const val ACCOUNT_TYPE_EMAIL = "email"

@@ -1,5 +1,10 @@
 package com.crunchai.presentation.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,10 +30,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -71,6 +82,7 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    RequestCoughNotificationPermission()
     HomeScreen(
         state = uiState,
         onRetry = viewModel::onRetry,
@@ -80,6 +92,23 @@ fun HomeRoute(
         onNavigateToPetProfile = onNavigateToPetProfile,
         onNavigateToMonitor = onNavigateToMonitor,
     )
+}
+
+@Composable
+private fun RequestCoughNotificationPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        val granted =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        if (!granted && !asked) {
+            asked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }
 
 @Composable
@@ -120,36 +149,59 @@ fun HomeScreen(
             Row(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = stringResource(R.string.home_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f).testTag("home_title"),
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("home_title"),
                 )
-                LocalThemeController.current?.let { theme ->
-                    IconButton(onClick = theme.toggle) {
-                        Icon(painterResource(R.drawable.ic_theme), contentDescription = stringResource(R.string.cd_toggle_theme))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    LocalThemeController.current?.let { theme ->
+                        IconButton(onClick = theme.toggle, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                painterResource(R.drawable.ic_theme),
+                                contentDescription = stringResource(R.string.cd_toggle_theme),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier =
+                            Modifier.clickable(
+                                onClick = if (state.isStationPaired) onNavigateToMonitor else onNavigateToPairing,
+                            ),
+                    ) {
+                        AppTag(
+                            text = if (state.isStationPaired) "Станция" else "Не привязана",
+                            kind = if (state.isStationPaired) TagKind.Ok else TagKind.Warning,
+                            showDefaultIcon = false,
+                        )
+                    }
+                    IconButton(onClick = onNavigateToPairing, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qr),
+                            contentDescription = stringResource(R.string.cd_scan_qr),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
-                Box(
-                    modifier =
-                        Modifier.clickable(
-                            onClick = if (state.isStationPaired) onNavigateToMonitor else onNavigateToPairing,
-                        ),
+            }
+
+            state.userEmail?.takeIf { it.isNotBlank() }?.let { email ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start,
                 ) {
                     AppTag(
-                        text = if (state.isStationPaired) "Станция подключена" else "Станция не привязана",
-                        kind = if (state.isStationPaired) TagKind.Ok else TagKind.Warning,
+                        text = "Аккаунт: $email",
+                        kind = TagKind.Info,
                         showDefaultIcon = false,
-                    )
-                }
-                IconButton(onClick = { }) {
-                    Icon(painterResource(R.drawable.bell), contentDescription = stringResource(R.string.cd_notifications))
-                }
-                IconButton(onClick = onNavigateToPairing) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_qr),
-                        contentDescription = stringResource(R.string.cd_scan_qr),
                     )
                 }
             }

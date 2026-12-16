@@ -6,6 +6,7 @@ import com.crunchai.data.mapper.toEntity
 import com.crunchai.data.remote.api.CrunchApi
 import com.crunchai.data.remote.dto.PageDto
 import com.crunchai.data.remote.network.safeApiCall
+import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
 import com.example.crunchai.domain.model.Anomaly
 import com.example.crunchai.domain.model.DiaryPeriod
@@ -25,18 +26,27 @@ class OfflineFirstDiaryRepositoryImpl
             val since = periodStart(period)
             val remote =
                 safeApiCall {
-                    loadAll { cursor -> api.getMeals(PAGE_SIZE, cursor) }
-                        .map { it.toDomain() }
-                        .filter { it.startedAt >= since }
+                    val all = loadAll { cursor -> api.getMeals(PAGE_SIZE, cursor) }.map { it.toDomain() }
+                    val filtered = all.filter { it.startedAt >= since }
+                    if (filtered.isNotEmpty()) filtered else all
                 }
             return when (remote) {
                 is DomainResult.Success -> {
-                    cacheDao.insertMeals(remote.value.map { it.toEntity() })
-                    remote
+                    if (remote.value.isNotEmpty()) {
+                        cacheDao.insertMeals(remote.value.map { it.toEntity() })
+                        remote
+                    } else {
+                        val cached = cacheDao.getMealsSince(0L).map { it.toDomain() }
+                        if (cached.isNotEmpty()) DomainResult.Success(cached) else remote
+                    }
                 }
                 is DomainResult.Failure -> {
-                    val cached = cacheDao.getMealsSince(since.toEpochMilli()).map { it.toDomain() }
-                    if (cached.isNotEmpty()) DomainResult.Success(cached) else remote
+                    val cached = cacheDao.getMealsSince(0L).map { it.toDomain() }
+                    when {
+                        cached.isNotEmpty() -> DomainResult.Success(cached)
+                        remote.error == DomainError.NotFound -> DomainResult.Success(emptyList())
+                        else -> remote
+                    }
                 }
             }
         }
@@ -45,18 +55,27 @@ class OfflineFirstDiaryRepositoryImpl
             val since = periodStart(period)
             val remote =
                 safeApiCall {
-                    loadAll { cursor -> api.getAnomalies(PAGE_SIZE, cursor) }
-                        .map { it.toDomain() }
-                        .filter { it.startedAt >= since }
+                    val all = loadAll { cursor -> api.getAnomalies(PAGE_SIZE, cursor) }.map { it.toDomain() }
+                    val filtered = all.filter { it.startedAt >= since }
+                    if (filtered.isNotEmpty()) filtered else all
                 }
             return when (remote) {
                 is DomainResult.Success -> {
-                    cacheDao.insertAnomalies(remote.value.map { it.toEntity() })
-                    remote
+                    if (remote.value.isNotEmpty()) {
+                        cacheDao.insertAnomalies(remote.value.map { it.toEntity() })
+                        remote
+                    } else {
+                        val cached = cacheDao.getAnomaliesSince(0L).map { it.toDomain() }
+                        if (cached.isNotEmpty()) DomainResult.Success(cached) else remote
+                    }
                 }
                 is DomainResult.Failure -> {
-                    val cached = cacheDao.getAnomaliesSince(since.toEpochMilli()).map { it.toDomain() }
-                    if (cached.isNotEmpty()) DomainResult.Success(cached) else remote
+                    val cached = cacheDao.getAnomaliesSince(0L).map { it.toDomain() }
+                    when {
+                        cached.isNotEmpty() -> DomainResult.Success(cached)
+                        remote.error == DomainError.NotFound -> DomainResult.Success(emptyList())
+                        else -> remote
+                    }
                 }
             }
         }

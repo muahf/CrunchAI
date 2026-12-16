@@ -2,7 +2,7 @@ package com.example.crunchai.domain.model
 
 import java.time.Instant
 
-enum class SoundType { COUGH, CHEW, LAP, BARK, OTHER }
+enum class SoundType { COUGH, CHEW, LAP, BARK, PURR, MEOW, OTHER }
 
 /** LOCAL: хранится только на телефоне. SENT: отправлен на сервер. */
 enum class SyncStatus { LOCAL, SENT }
@@ -15,4 +15,6 @@ data class SoundEvent(
     val startedAt: Instant,
     val durationSeconds: Int,
     val syncStatus: SyncStatus = SyncStatus.LOCAL,
+    val audioUrl: String? = null,
+    val summary: String? = null,
 )

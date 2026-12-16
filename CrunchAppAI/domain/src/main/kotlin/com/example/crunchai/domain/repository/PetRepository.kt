@@ -9,4 +9,8 @@ interface PetRepository {
     fun observePet(): Flow<Pet?>
 
     suspend fun savePet(pet: Pet): DomainResult<Unit>
+
+    /** JPEG/PNG на открытый сервер; по умолчанию нет реализации (локальные фейки). */
+    suspend fun uploadPhoto(jpeg: ByteArray): DomainResult<String> =
+        DomainResult.Success("")
 }

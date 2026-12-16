@@ -29,6 +29,8 @@ private class FakeAuthRepository : AuthRepository {
         lastEmail = email
         return ok(email, role)
     }
+
+    override fun observeUserEmail(): kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.flowOf(lastEmail)
 }
 
 class AuthUseCasesTest {

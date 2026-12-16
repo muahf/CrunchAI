@@ -37,6 +37,8 @@ private class FakeAuthRepo(var result: DomainResult<UserSession>) : AuthReposito
         calls++
         return result
     }
+
+    override fun observeUserEmail(): kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.flowOf(null)
 }
 
 class AuthViewModelTest {

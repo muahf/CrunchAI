@@ -28,6 +28,7 @@ class SessionPreferencesDataSource
             val AUTH_TOKEN = stringPreferencesKey("auth_token")
             val DEVICE_ROLE = stringPreferencesKey("device_role")
             val PAIR_KEY = stringPreferencesKey("pair_key")
+            val USER_EMAIL = stringPreferencesKey("user_email")
         }
 
         val deviceRoleFlow: Flow<DeviceRole?> =
@@ -38,6 +39,11 @@ class SessionPreferencesDataSource
         val pairKeyFlow: Flow<String?> =
             context.sessionDataStore.data.map { prefs ->
                 prefs[Keys.PAIR_KEY]
+            }
+
+        val userEmailFlow: Flow<String?> =
+            context.sessionDataStore.data.map { prefs ->
+                prefs[Keys.USER_EMAIL]
             }
 
         override fun getToken(): String? =
@@ -57,14 +63,16 @@ class SessionPreferencesDataSource
             }
         }
 
-        /** Вход выполнен: запоминаем токен и роль. Ключ привязки (если уже был) не трогаем. */
+        /** Вход выполнен: запоминаем токен, роль и email аккаунта. */
         suspend fun saveAuth(
             token: String,
             role: DeviceRole,
+            email: String? = null,
         ) {
             context.sessionDataStore.edit { prefs ->
                 prefs[Keys.AUTH_TOKEN] = token
                 prefs[Keys.DEVICE_ROLE] = role.name
+                if (email != null) prefs[Keys.USER_EMAIL] = email
             }
         }
 

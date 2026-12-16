@@ -1,11 +1,9 @@
 package com.crunchai.presentation.pet
-
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,18 +25,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
@@ -47,13 +42,14 @@ import com.crunchai.presentation.ui.components.AppBanner
 import com.crunchai.presentation.ui.components.AppBottomBar
 import com.crunchai.presentation.ui.components.AppButton
 import com.crunchai.presentation.ui.components.AppChip
+import com.crunchai.presentation.ui.components.AppTag
 import com.crunchai.presentation.ui.components.AppTextField
+import com.crunchai.presentation.ui.components.TagKind
 import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.MainTab
 import com.crunchai.presentation.ui.theme.Space
 import com.example.crunchai.domain.model.Species
-
 @Composable
 fun PetProfileRoute(
     onNavigateToHome: () -> Unit,
@@ -62,42 +58,23 @@ fun PetProfileRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
-    var showCameraDialog by remember { mutableStateOf(false) }
-
     val photoPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
-                viewModel.onPhotoSelected(uri.toString())
+                val bytes = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+                if (bytes != null && bytes.isNotEmpty()) {
+                    viewModel.onPhotoBytes(bytes)
+                } else {
+                    viewModel.onPhotoSelected(uri.toString())
+                }
             }
         }
-
-    val cameraPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            showCameraDialog = false
-            if (granted) {
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-        }
-
-    if (showCameraDialog) {
-        CameraPermissionDialog(
-            onAllow = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
-            onDeny = { showCameraDialog = false },
-        )
-    }
-
     PetProfileScreen(
         state = state,
         onAddPhotoClick = {
-            val hasCamera =
-                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                    PackageManager.PERMISSION_GRANTED
-            if (hasCamera) {
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            } else {
-                showCameraDialog = true
-            }
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onNameChange = viewModel::onNameChange,
         onSpeciesChange = viewModel::onSpeciesChange,
@@ -109,7 +86,6 @@ fun PetProfileRoute(
         onNavigateToDiary = onNavigateToDiary,
     )
 }
-
 @Composable
 fun PetProfileScreen(
     state: PetProfileUiState,
@@ -124,6 +100,22 @@ fun PetProfileScreen(
     onNavigateToDiary: () -> Unit,
 ) {
     val enabled = !state.isSaving
+    val context = LocalContext.current
+    val petImageBitmap = remember(state.photoUri) {
+        state.photoUri?.let { uriStr ->
+            runCatching {
+                val bitmap =
+                    if (uriStr.startsWith("content:") || uriStr.startsWith("file:")) {
+                        context.contentResolver.openInputStream(android.net.Uri.parse(uriStr))?.use {
+                            android.graphics.BitmapFactory.decodeStream(it)
+                        }
+                    } else {
+                        android.graphics.BitmapFactory.decodeFile(uriStr)
+                    }
+                bitmap?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -151,11 +143,23 @@ fun PetProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(Space.s4),
             ) {
                 Spacer(Modifier.height(Space.s2))
-
-                Text(
-                    text = "Питомец",
-                    style = MaterialTheme.typography.headlineMedium,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Питомец",
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    state.userEmail?.takeIf { it.isNotBlank() }?.let { email ->
+                        AppTag(
+                            text = "Аккаунт: $email",
+                            kind = TagKind.Info,
+                            showDefaultIcon = false,
+                        )
+                    }
+                }
 
                 // Баннер ошибки сервера (состояние 4)
                 state.serverError?.let { errorText ->
@@ -166,7 +170,6 @@ fun PetProfileScreen(
                         onAction = onSave,
                     )
                 }
-
                 // Баннер отсутствия интернета (состояние 5)
                 if (state.isOffline) {
                     AppBanner(
@@ -174,8 +177,7 @@ fun PetProfileScreen(
                         kind = BannerKind.Offline,
                     )
                 }
-
-                // Аватар с лапкой + кнопка «Добавить фото»
+                // Аватар с фото питомца + кнопка «Добавить фото»
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.s4),
@@ -188,12 +190,21 @@ fun PetProfileScreen(
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.paw),
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
+                        if (petImageBitmap != null) {
+                            Image(
+                                bitmap = petImageBitmap,
+                                contentDescription = "Фото питомца",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.paw),
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
                     }
                     AppButton(
                         text = if (state.photoUri != null) "Изменить фото" else "Добавить фото",
@@ -209,7 +220,6 @@ fun PetProfileScreen(
                         },
                     )
                 }
-
                 // Поле «Имя»
                 AppTextField(
                     value = state.name,
@@ -220,7 +230,6 @@ fun PetProfileScreen(
                     errorText = state.fieldErrors["name"],
                     modifier = Modifier.fillMaxWidth(),
                 )
-
                 // Секция «Вид»
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                     Text(
@@ -258,7 +267,6 @@ fun PetProfileScreen(
                         )
                     }
                 }
-
                 // Два поля в ряд: «Возраст» и «Вес»
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -283,7 +291,6 @@ fun PetProfileScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-
                 // Секция «Упитанность (1–9)»
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                     Text(
@@ -313,7 +320,6 @@ fun PetProfileScreen(
                         )
                     }
                 }
-
                 if (state.saveSuccess) {
                     Text(
                         text = "Профиль сохранён",
@@ -321,10 +327,8 @@ fun PetProfileScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-
                 Spacer(Modifier.height(Space.s2))
             }
-
             // Кнопка «Сохранить» / «Сохраняем...» над нижней навигацией
             AppButton(
                 text = if (state.isSaving) "Сохраняем..." else "Сохранить",
@@ -335,7 +339,6 @@ fun PetProfileScreen(
         }
     }
 }
-
 @Composable
 private fun BodyScoreButton(
     score: Int,
@@ -352,7 +355,6 @@ private fun BodyScoreButton(
             selected -> colors.onPrimaryContainer
             else -> colors.onSurface
         }
-
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -369,72 +371,4 @@ private fun BodyScoreButton(
             )
         }
     }
-}
-
-@Composable
-private fun CameraPermissionDialog(
-    onAllow: () -> Unit,
-    onDeny: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDeny,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surface,
-        icon = {
-            Box(
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.camera),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        },
-        title = {
-            Text(
-                text = "Разрешить CrunchAI снимать фото?",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-            )
-        },
-        text = {
-            Text(
-                text = "Камера нужна, чтобы сканировать QR-код и фотографировать миску и корм.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        },
-        confirmButton = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Space.s2),
-            ) {
-                AppButton(
-                    text = "При использовании приложения",
-                    onClick = onAllow,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Tonal,
-                )
-                AppButton(
-                    text = "Только в этот раз",
-                    onClick = onAllow,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Outline,
-                )
-                AppButton(
-                    text = "Не разрешать",
-                    onClick = onDeny,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Text,
-                )
-            }
-        },
-    )
 }

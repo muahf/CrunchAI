@@ -11,6 +11,8 @@ data class SoundEventEntity(
     val startedAtEpochMillis: Long,
     val durationSeconds: Int,
     val syncStatus: String,
+    val audioUrl: String? = null,
+    val summary: String? = null,
 )
 
 @Entity(tableName = "pets")
@@ -22,6 +24,7 @@ data class PetEntity(
     val weightKg: Double?,
     val bodyScore: Int?,
     val notes: String? = null,
+    val photoUrl: String? = null,
 )
 
 @Entity(tableName = "cached_meals")

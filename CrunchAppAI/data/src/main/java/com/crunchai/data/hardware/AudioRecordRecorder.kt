@@ -91,7 +91,7 @@ constructor(
     private companion object {
         const val TAG = "AudioRecordRecorder"
         const val SAMPLE_RATE_HZ = 16_000
-        const val CHUNK_SAMPLES = 16_000 // ~1 сек аудио при 16 кГц
+        const val CHUNK_SAMPLES = 8_000 // ~0,5 с при 16 кГц: короче фрагмент — меньше задержка Радионяни
         const val SHORT_BYTES = 2
     }
 }

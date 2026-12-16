@@ -1,8 +1,10 @@
 package com.example.crunchai.domain.usecase
 
+import com.example.crunchai.domain.fakes.FakeAudioClipEncoder
 import com.example.crunchai.domain.fakes.FakeAudioRecorder
 import com.example.crunchai.domain.fakes.FakeSoundClassifier
 import com.example.crunchai.domain.fakes.FakeSoundEventRepository
+import com.example.crunchai.domain.fakes.FakeSoundFeedRepository
 import com.example.crunchai.domain.model.SoundType
 import com.example.crunchai.domain.port.AudioChunk
 import com.example.crunchai.domain.port.Classification
@@ -28,12 +30,22 @@ class MonitorSoundsUseCaseTest {
             }
         }
         val repository = FakeSoundEventRepository()
-        val monitor = MonitorSoundsUseCase(FakeAudioRecorder(listOf(c1, c2, c3)), classifier, repository)
+        val feed = FakeSoundFeedRepository()
+        val monitor =
+            MonitorSoundsUseCase(
+                FakeAudioRecorder(listOf(c1, c2, c3)),
+                classifier,
+                repository,
+                FakeAudioClipEncoder(),
+                feed,
+            )
 
         val emitted = monitor().toList()
 
         assertEquals(1, emitted.size)
         assertEquals(SoundType.CHEW, emitted.first().type)
         assertEquals(1, repository.saved.size)
+        assertEquals(3, feed.liveChunks.size)
+        assertEquals(1, feed.uploaded.size)
     }
 }

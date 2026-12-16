@@ -28,11 +28,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import com.crunchai.presentation.R
 import com.crunchai.presentation.adaptive.LocalWindowWidthSizeClass
 import com.crunchai.presentation.adaptive.contentMaxWidth
 import com.crunchai.presentation.ui.components.AppButton
+import com.crunchai.presentation.ui.theme.LocalThemeController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -42,13 +46,13 @@ import com.example.crunchai.domain.model.DeviceRole
 
 @Composable
 fun AuthRoute(
-    onAuthenticated: (DeviceRole) -> Unit,
+    onAuthenticated: (role: DeviceRole, isNewRegistration: Boolean) -> Unit,
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.isAuthenticated) {
         if (state.isAuthenticated) {
-            onAuthenticated(state.role)
+            onAuthenticated(state.role, state.mode == AuthMode.SIGN_UP)
         }
     }
     AuthScreen(
@@ -74,6 +78,7 @@ fun AuthScreen(
 ) {
     val isSignUp = state.mode == AuthMode.SIGN_UP
     val maxWidth = LocalWindowWidthSizeClass.current.contentMaxWidth
+    val themeController = LocalThemeController.current
     Scaffold { padding ->
         Column(
             modifier =
@@ -87,11 +92,25 @@ fun AuthScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = if (isSignUp) stringResource(R.string.auth_title_signup) else stringResource(R.string.auth_title_login),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.fillMaxWidth().testTag("auth_title"),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isSignUp) stringResource(R.string.auth_title_signup) else stringResource(R.string.auth_title_login),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.testTag("auth_title"),
+                )
+                themeController?.let { theme ->
+                    IconButton(onClick = theme.toggle) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_theme),
+                            contentDescription = stringResource(R.string.cd_toggle_theme),
+                        )
+                    }
+                }
+            }
             Text(
                 text = stringResource(R.string.auth_role_label),
                 style = MaterialTheme.typography.labelLarge,

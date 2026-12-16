@@ -24,7 +24,25 @@ constructor(
         type: SoundType,
         title: String,
         body: String,
+        notificationId: Int,
     ) {
+        ensureChannel()
+        val notification =
+            NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .build()
+        runCatching {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        }
+    }
+
+    override fun notifyReminder(title: String, body: String) {
         ensureChannel()
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
@@ -32,11 +50,10 @@ constructor(
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .build()
         runCatching {
-            NotificationManagerCompat.from(context).notify(type.ordinal + 100, notification)
+            NotificationManagerCompat.from(context).notify(REMINDER_ID, notification)
         }
     }
 
@@ -54,5 +71,6 @@ constructor(
 
     companion object {
         const val CHANNEL_ID = "crunch_alerts"
+        const val REMINDER_ID = 42
     }
 }

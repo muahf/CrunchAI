@@ -117,7 +117,7 @@ class HomeViewModelTest {
         val state = createViewModel().uiState.value.contentState
 
         assertEquals(
-            HomeContentState.Error("Нет подключения к интернету и локальный кэш пуст"),
+            HomeContentState.Error("Нет интернета. Проверьте сеть и нажмите «Повторить»."),
             state,
         )
     }
@@ -128,8 +128,8 @@ class HomeViewModelTest {
             mapOf<DomainError, String>(
                 DomainError.Unauthorized to "Сессия истекла. Войдите заново",
                 DomainError.RateLimited to "Слишком много запросов. Попробуйте позже",
-                DomainError.AiUnavailable to "ИИ-сервис временно недоступен",
-                DomainError.Server(null) to "Ошибка сервера",
+                DomainError.AiUnavailable to "ИИ-сервис временно недоступен. Нажмите «Повторить».",
+                DomainError.Server(null) to "Сервер временно недоступен (ошибка 5xx). Нажмите «Повторить».",
                 DomainError.Server("boom") to "boom",
             )
 

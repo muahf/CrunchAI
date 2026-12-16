@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,14 +55,17 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
 import com.crunchai.presentation.common.formatTime
 import com.crunchai.presentation.navigation.FoodAnalysisMode
+import com.crunchai.presentation.permissions.HardwareAvailability
+import com.crunchai.presentation.permissions.PermissionStatus
+import com.crunchai.presentation.permissions.rememberRuntimePermission
 import com.crunchai.presentation.ui.components.AppBanner
 import com.crunchai.presentation.ui.components.AppButton
 import com.crunchai.presentation.ui.components.AppTag
@@ -69,9 +73,6 @@ import com.crunchai.presentation.ui.components.BannerKind
 import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
 import com.crunchai.presentation.ui.components.TagKind
-import com.crunchai.presentation.permissions.HardwareAvailability
-import com.crunchai.presentation.permissions.PermissionStatus
-import com.crunchai.presentation.permissions.rememberRuntimePermission
 import com.crunchai.presentation.ui.theme.Space
 import com.example.crunchai.domain.model.FoodAnalysis
 import java.io.ByteArrayOutputStream
@@ -85,27 +86,23 @@ fun FoodAnalysisRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
     LaunchedEffect(initialMode) {
         viewModel.setInitialMode(initialMode)
     }
-
-    var pendingCaptureMode by remember { mutableStateOf(initialMode) }
-    var showCameraDialog by remember { mutableStateOf(false) }
+    var pendingCaptureMode by rememberSaveable { mutableStateOf(initialMode) }
+    var showCameraDialog by rememberSaveable { mutableStateOf(false) }
     val hasCameraHardware = HardwareAvailability.hasCamera(context)
     val cameraPermission =
         rememberRuntimePermission(
             permission = Manifest.permission.CAMERA,
             requiredFeature = PackageManager.FEATURE_CAMERA_ANY,
         )
-
     val cameraPreviewLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
             if (bitmap != null) {
                 viewModel.onPhotoCaptured(pendingCaptureMode, bitmap.toJpegBytes())
             }
         }
-
     val galleryPickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
@@ -133,12 +130,22 @@ fun FoodAnalysisRoute(
         galleryPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    if (showCameraDialog) {
+    if (showCameraDialog && cameraPermission.status != PermissionStatus.Granted) {
         CameraPermissionDialog(
-            onAllow = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-            onDeny = {
+            permanentlyDenied = cameraPermission.status == PermissionStatus.PermanentlyDenied,
+            onAllow = {
                 showCameraDialog = false
-                galleryPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                cameraPermission.request()
+            },
+            onOpenSettings = {
+                showCameraDialog = false
+                cameraPermission.openSettings()
+            },
+            onChooseGallery = {
+                showCameraDialog = false
+                galleryPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                )
             },
         )
     }
@@ -170,7 +177,6 @@ fun FoodAnalysisScreen(
     onToggleDetails: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
     ) { inner ->
@@ -194,7 +200,6 @@ fun FoodAnalysisScreen(
                     style = MaterialTheme.typography.headlineMedium,
                 )
             }
-
             when {
                 state.isAnalyzing -> {
                     AnalyzingContent(
@@ -206,7 +211,6 @@ fun FoodAnalysisScreen(
                             },
                     )
                 }
-
                 state.serverError != null -> {
                     ServerErrorContent(
                         message = state.serverError,
@@ -215,7 +219,6 @@ fun FoodAnalysisScreen(
                         onToggleDetails = onToggleDetails,
                     )
                 }
-
                 !state.hasAnyPhotoForCurrentMode && state.bowlBeforePhoto == null && state.feedLabelPhoto == null -> {
                     EmptyPhotosContent(
                         onCaptureBowl = onCaptureBowl,
@@ -223,7 +226,6 @@ fun FoodAnalysisScreen(
                         onPickFromGallery = onPickFromGallery,
                     )
                 }
-
                 else -> {
                     ResultAndPhotosContent(
                         state = state,
@@ -233,6 +235,7 @@ fun FoodAnalysisScreen(
                             if (state.mode == FoodAnalysisMode.BOWL) onCaptureBowl() else onCaptureFeed()
                         },
                         onPickFromGallery = onPickFromGallery,
+                        onRetry = onRetry,
                         onDone = onBack,
                     )
                 }
@@ -272,9 +275,7 @@ private fun AnalyzingContent(photo: PhotoSlot?) {
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-
         Spacer(Modifier.height(Space.s5))
-
         Text(
             text = "ИИ анализирует фото...",
             style = MaterialTheme.typography.headlineSmall,
@@ -440,6 +441,7 @@ private fun ResultAndPhotosContent(
     onModeChange: (FoodAnalysisMode) -> Unit,
     onCaptureMore: () -> Unit,
     onPickFromGallery: () -> Unit,
+    onRetry: () -> Unit,
     onDone: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -452,8 +454,10 @@ private fun ResultAndPhotosContent(
         ) {
             if (state.isOfflinePending) {
                 AppBanner(
-                    text = "Нет интернета. Фото сохранено, анализ начнётся при появлении сети.",
+                    text = "Нет подключения к сети. Отправим фото, когда связь появится.",
                     kind = BannerKind.Offline,
+                    actionText = stringResource(R.string.action_retry),
+                    onAction = onRetry,
                 )
             } else {
                 ModeSegmentedSwitch(
@@ -461,7 +465,6 @@ private fun ResultAndPhotosContent(
                     onSelect = onModeChange,
                 )
             }
-
             if (state.mode == FoodAnalysisMode.BOWL) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -491,7 +494,6 @@ private fun ResultAndPhotosContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-
             if (state.isOfflinePending) {
                 ContentCard(Modifier.fillMaxWidth()) {
                     Column(
@@ -523,21 +525,19 @@ private fun ResultAndPhotosContent(
                             Text("Фото «До» сохранено", style = MaterialTheme.typography.labelLarge)
                             Text(
                                 "Когда питомец поест, нажмите «Снять ещё», " +
-                                    "чтобы сфотографировать миску после еды.",
+                                        "чтобы сфотографировать миску после еды.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
-
                 val feed = state.feedResult ?: state.currentResult
                 if (feed != null && (!feed.composition.isNullOrBlank() || feed.risks.isNotEmpty())) {
                     FeedCompositionCard(analysis = feed)
                 }
             }
         }
-
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = Space.s3),
             verticalArrangement = Arrangement.spacedBy(Space.s2),
@@ -722,10 +722,10 @@ private fun FeedCompositionCard(analysis: FoodAnalysis) {
                     analysis.risks.forEach { risk ->
                         val isWarning =
                             risk.contains("консервант", ignoreCase = true) ||
-                                risk.contains("сахар", ignoreCase = true) ||
-                                risk.contains("красител", ignoreCase = true) ||
-                                risk.contains("E3", ignoreCase = true) ||
-                                risk.contains("E2", ignoreCase = true)
+                                    risk.contains("сахар", ignoreCase = true) ||
+                                    risk.contains("красител", ignoreCase = true) ||
+                                    risk.contains("E3", ignoreCase = true) ||
+                                    risk.contains("E2", ignoreCase = true)
                         AppTag(
                             text = risk,
                             kind = if (isWarning) TagKind.Warning else TagKind.Ok,
@@ -740,11 +740,25 @@ private fun FeedCompositionCard(analysis: FoodAnalysis) {
 
 @Composable
 private fun CameraPermissionDialog(
+    permanentlyDenied: Boolean,
     onAllow: () -> Unit,
-    onDeny: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onChooseGallery: () -> Unit,
 ) {
+    val title =
+        if (permanentlyDenied) {
+            stringResource(R.string.permission_denied_title)
+        } else {
+            "Разрешить доступ к камере?"
+        }
+    val message =
+        if (permanentlyDenied) {
+            stringResource(R.string.permission_camera_permanent)
+        } else {
+            "Камера нужна, чтобы фотографировать миску до и после еды или упаковку корма."
+        }
     AlertDialog(
-        onDismissRequest = onDeny,
+        onDismissRequest = onChooseGallery,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surface,
         icon = {
@@ -758,21 +772,21 @@ private fun CameraPermissionDialog(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.camera),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.cd_camera),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
         },
         title = {
             Text(
-                text = "Разрешить CrunchAI снимать фото?",
+                text = title,
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
             )
         },
         text = {
             Text(
-                text = "Камера нужна, чтобы сканировать QR-код и фотографировать миску и корм.",
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -784,22 +798,21 @@ private fun CameraPermissionDialog(
                 verticalArrangement = Arrangement.spacedBy(Space.s2),
             ) {
                 AppButton(
-                    text = "При использовании приложения",
-                    onClick = onAllow,
+                    text =
+                        if (permanentlyDenied) {
+                            stringResource(R.string.action_open_settings)
+                        } else {
+                            "Разрешить"
+                        },
+                    onClick = if (permanentlyDenied) onOpenSettings else onAllow,
                     modifier = Modifier.fillMaxWidth(),
                     type = ButtonType.Tonal,
                 )
                 AppButton(
-                    text = "Только в этот раз",
-                    onClick = onAllow,
+                    text = "Выбрать из галереи",
+                    onClick = onChooseGallery,
                     modifier = Modifier.fillMaxWidth(),
                     type = ButtonType.Outline,
-                )
-                AppButton(
-                    text = "Не разрешать",
-                    onClick = onDeny,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Text,
                 )
             }
         },
@@ -812,7 +825,8 @@ private fun Bitmap.toJpegBytes(): ByteArray {
     return stream.toByteArray()
 }
 
-private fun ByteArray.toBitmapOrNull(): Bitmap? = runCatching { BitmapFactory.decodeByteArray(this, 0, size) }.getOrNull()
+private fun ByteArray.toBitmapOrNull(): Bitmap? =
+    runCatching { BitmapFactory.decodeByteArray(this, 0, size) }.getOrNull()
 
 private fun Context.readUriBytes(uri: Uri): ByteArray? =
     runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()

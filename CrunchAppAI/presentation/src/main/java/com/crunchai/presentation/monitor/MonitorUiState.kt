@@ -14,12 +14,16 @@ data class MonitorUiState(
     val isStationOnline: Boolean = true,
     val connectionState: MonitorConnectionState = MonitorConnectionState.CONNECTING,
     val elapsedSeconds: Long = 0L,
-    val latencySeconds: Float = 1.2f,
+    val latencySeconds: Float = 1.5f,
     val isMuted: Boolean = false,
+    val isLiveAudioPlaying: Boolean = false,
+    val liveAudioUrl: String? = null,
+    val serverBaseUrl: String = "https://s-ul.eu/files/crunchai",
     val waveformBars: List<Float> = defaultMonitorWaveform(),
     val errorMessage: String? = null,
     val errorDetails: String? = null,
     val showErrorDetails: Boolean = false,
+    val recentInsights: List<MonitorSoundAiInsight> = emptyList(),
 )
 
 private fun defaultMonitorWaveform(): List<Float> =

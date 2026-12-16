@@ -4,6 +4,9 @@ import java.time.Instant
 
 enum class StationSoundKind {
     COUGH,
+    BARK,
+    PURR,
+    MEOW,
     SILENCE,
     CHEW,
     CRUNCH,

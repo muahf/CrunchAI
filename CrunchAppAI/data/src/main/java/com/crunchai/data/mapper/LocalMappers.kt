@@ -22,6 +22,8 @@ fun SoundEvent.toEntity(): SoundEventEntity =
         startedAtEpochMillis = startedAt.toEpochMilli(),
         durationSeconds = durationSeconds,
         syncStatus = syncStatus.name,
+        audioUrl = audioUrl,
+        summary = summary,
     )
 
 fun SoundEventEntity.toDomain(): SoundEvent =
@@ -32,6 +34,8 @@ fun SoundEventEntity.toDomain(): SoundEvent =
         startedAt = Instant.ofEpochMilli(startedAtEpochMillis),
         durationSeconds = durationSeconds,
         syncStatus = SyncStatus.valueOf(syncStatus),
+        audioUrl = audioUrl,
+        summary = summary,
     )
 
 fun Pet.toEntity(): PetEntity =
@@ -42,6 +46,7 @@ fun Pet.toEntity(): PetEntity =
         ageMonths = ageMonths,
         weightKg = weightKg,
         bodyScore = bodyScore,
+        photoUrl = photoUrl,
     )
 
 fun PetEntity.toDomain(): Pet =
@@ -52,6 +57,7 @@ fun PetEntity.toDomain(): Pet =
         ageMonths = ageMonths,
         weightKg = weightKg,
         bodyScore = bodyScore,
+        photoUrl = photoUrl,
     )
 
 fun Meal.toEntity(): MealEntity =

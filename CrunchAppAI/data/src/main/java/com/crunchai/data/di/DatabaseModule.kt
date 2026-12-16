@@ -22,7 +22,12 @@ object DatabaseModule {
         @ApplicationContext context: Context,
     ): CrunchDatabase =
         Room.databaseBuilder(context, CrunchDatabase::class.java, "crunchai.db")
-            .addMigrations(CrunchDatabase.MIGRATION_1_2)
+            .addMigrations(
+                CrunchDatabase.MIGRATION_1_2,
+                CrunchDatabase.MIGRATION_2_3,
+                CrunchDatabase.MIGRATION_3_4,
+            )
+            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides

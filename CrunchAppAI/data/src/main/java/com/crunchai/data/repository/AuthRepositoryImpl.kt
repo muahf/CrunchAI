@@ -31,6 +31,8 @@ class AuthRepositoryImpl
             deviceName: String,
         ): DomainResult<UserSession> = auth(role) { api.logIn(AuthRequestDto(email, password, role.name.lowercase(), deviceName)) }
 
+        override fun observeUserEmail(): kotlinx.coroutines.flow.Flow<String?> = session.userEmailFlow
+
         private suspend fun auth(
             role: DeviceRole,
             call: suspend () -> AuthResponseDto,
@@ -38,7 +40,7 @@ class AuthRepositoryImpl
             val result = safeApiCall { call() }
             if (result is DomainResult.Success) {
                 val dto = result.value
-                session.saveAuth(token = dto.token, role = role)
+                session.saveAuth(token = dto.token, role = role, email = dto.user.email)
                 return DomainResult.Success(
                     UserSession(
                         userId = dto.user.id,
@@ -46,6 +48,7 @@ class AuthRepositoryImpl
                         deviceId = dto.device.id,
                         role = role,
                         token = dto.token,
+                        accountType = dto.user.accountType,
                     ),
                 )
             }

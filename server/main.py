@@ -17,6 +17,8 @@ import json
 import logging
 import os
 import secrets
+import struct
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -55,6 +57,11 @@ KEY_MINUTES = 10       # срок жизни ключа привязки
 MAX_BATCH = 100        # звуков в одной пачке
 MAX_PHOTO = 8 * 1024 * 1024   # 8 МБ
 MAX_AUDIO = 10 * 1024 * 1024  # 10 МБ
+MEDIA_DIR = os.path.join(os.path.dirname(__file__), "media")
+LIVE_AUDIO: dict = {}
+LIVE_LOCK = threading.Lock()
+LIVE_TTL_S = 8
+LIVE_MAX_PARTS = 2
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "120"))   # запросов в минуту с одного адреса
 MEAL_GAP_S = 300       # пауза до 5 минут: ещё тот же приём пищи
 DATA_COLLECTIONS = ["pets", "sounds", "meals", "anomalies", "food_analyses"]
@@ -78,14 +85,17 @@ async def request_guard(request: Request, call_next):
     started = time.monotonic()
     ip = request.client.host if request.client else "unknown"
     now = time.monotonic()
+    # Радионяня шлёт короткий wav каждую секунду: эти пути не входят в общий лимит.
+    live_path = request.url.path.startswith("/api/v1/live/") or request.url.path.startswith("/api/v1/audio/")
     recent = [t for t in hits.get(ip, []) if now - t < 60]
-    if len(recent) >= RATE_LIMIT:
+    if not live_path and len(recent) >= RATE_LIMIT:
         hits[ip] = recent
         response = error_response(request, 429, "rate_limited", "Слишком много запросов, подождите минуту")
         response.headers["Retry-After"] = "60"
     else:
-        recent.append(now)
-        hits[ip] = recent
+        if not live_path:
+            recent.append(now)
+            hits[ip] = recent
         response = await call_next(request)
     response.headers["X-Request-ID"] = request.state.request_id
     log.info("%s %s -> %s (%d мс) %s", request.method, request.url.path, response.status_code,
@@ -159,7 +169,7 @@ class PairConfirmRequest(BaseModel):
 
 class SoundEventDTO(BaseModel):
     id: uuid.UUID
-    type: Literal["cough", "chew", "lap", "bark", "other"]
+    type: Literal["cough", "chew", "lap", "bark", "purr", "meow", "other"]
     confidence: float = Field(ge=0.0, le=1.0)
     started_at: datetime
     duration: int = Field(ge=0, le=600)
@@ -563,7 +573,14 @@ def receive_events_batch(data: EventBatchRequest, auth: Auth = Depends(require_r
 
 @app.post("/api/v1/events/audio", status_code=201, tags=["events"],
           summary="Отправить аудиофайл: Gemini определит звук (Станция)")
-def receive_audio(audio: UploadFile = File(..., alias="file"), auth: Auth = Depends(require_role("station"))):
+def receive_audio(
+        audio: UploadFile = File(..., alias="file"),
+        id: Optional[str] = Form(None),
+        type: Optional[str] = Form(None),
+        duration: Optional[str] = Form(None),
+        confidence: Optional[str] = Form(None),
+        auth: Auth = Depends(require_role("station")),
+):
     mime = audio.content_type or ""
     if not mime.startswith("audio/"):
         raise ApiError(422, "validation_error", "Проверьте поля запроса",
@@ -571,22 +588,41 @@ def receive_audio(audio: UploadFile = File(..., alias="file"), auth: Auth = Depe
     data = audio.file.read(MAX_AUDIO + 1)
     if len(data) > MAX_AUDIO:
         raise ApiError(413, "audio_too_large", "Аудио больше 10 МБ")
+    given_type = type
+    # Станция уже классифицировала клип локально (YAMNet). Повторный запрос в Gemini не нужен.
+    if given_type in ("cough", "chew", "lap", "bark", "purr", "meow", "other"):
+        sound_type = given_type
+        description = ""
+        try:
+            confidence_value = max(0.0, min(1.0, float(confidence if confidence is not None else 0.5)))
+            duration_value = max(0, min(600, int(float(duration if duration is not None else 1))))
+        except (TypeError, ValueError):
+            confidence_value, duration_value = 0.5, 1
+        confidence, duration = confidence_value, duration_value
+    else:
+        try:
+            result = gemini_service.analyze_audio(data, "audio/mpeg" if mime == "audio/mp3" else mime)
+        except Exception as e:
+            log.error("Gemini недоступен: %s", e)
+            raise ApiError(502, "ai_unavailable", "ИИ-сервис не ответил, попробуйте позже")
+        sound_type = result.get("type") if result.get("type") in ("cough", "chew", "lap", "bark", "purr", "meow") else "other"
+        description = str(result.get("description", ""))[:300]
+        try:
+            confidence = max(0.0, min(1.0, float(result.get("confidence", 0.5))))
+            duration = max(0, min(600, int(result.get("duration", 5))))
+        except (TypeError, ValueError):
+            confidence, duration = 0.5, 5
     try:
-        result = gemini_service.analyze_audio(data, "audio/mpeg" if mime == "audio/mp3" else mime)
-    except Exception as e:
-        log.error("Gemini недоступен: %s", e)
-        raise ApiError(502, "ai_unavailable", "ИИ-сервис не ответил, попробуйте позже")
-    sound_type = result.get("type") if result.get("type") in ("cough", "chew", "lap", "bark") else "other"
-    try:
-        confidence = max(0.0, min(1.0, float(result.get("confidence", 0.5))))
-        duration = max(0, min(600, int(result.get("duration", 5))))
+        event_id = uuid.UUID(id) if id else uuid.uuid4()
     except (TypeError, ValueError):
-        confidence, duration = 0.5, 5
-    event = SoundEventDTO(id=uuid.uuid4(), type=sound_type, confidence=confidence,
+        event_id = uuid.uuid4()
+    event = SoundEventDTO(id=event_id, type=sound_type, confidence=confidence,
                           started_at=datetime.now(timezone.utc), duration=duration)
-    receive_events_batch(EventBatchRequest(events=[event]), auth)   # сохраняем как обычный звук
+    receive_events_batch(EventBatchRequest(events=[event]), auth)
+    audio_url = store_clip(event_id, data)
+    db.collection("sounds").document(str(event_id)).set({"audio_url": audio_url}, merge=True)
     return {"id": str(event.id), "type": sound_type, "confidence": confidence,
-            "duration": duration, "description": str(result.get("description", ""))[:300]}
+            "duration": duration, "description": description, "audio_url": audio_url}
 
 
 def meal_dict(d) -> dict:
@@ -602,7 +638,9 @@ def anomaly_dict(d) -> dict:
 @app.get("/api/v1/meals", tags=["diary"], summary="Приёмы пищи (список по страницам)")
 def get_meals(limit: int = Query(20, ge=1, le=100), cursor: Optional[str] = None,
               auth: Auth = Depends(current_auth)):
-    conn = current_connection(auth)
+    conn = optional_connection(auth)
+    if not conn:
+        return {"items": [], "next_cursor": None, "has_more": False}
     return list_page("meals", conn.id, limit, cursor, meal_dict)
 
 
@@ -687,6 +725,165 @@ def get_food_analysis(analysis_id: str, auth: Auth = Depends(current_auth)):
     if not doc.exists or doc.to_dict().get("connection_id") != current_connection(auth).id:
         raise ApiError(404, "not_found", "Анализ не найден")
     return analysis_out(doc.id, doc.to_dict())
+
+
+def store_clip(event_id, data: bytes) -> str:
+    folder = os.path.join(MEDIA_DIR, "clips")
+    os.makedirs(folder, exist_ok=True)
+    name = f"{event_id}.wav"
+    with open(os.path.join(folder, name), "wb") as handle:
+        handle.write(data)
+    return f"/api/v1/audio/clips/{name}"
+
+
+def wav_data_chunk(data: bytes) -> bytes:
+    """PCM из чанка data. Длина в заголовке не должна вылезать за тело файла."""
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return b""
+    offset = 12
+    while offset + 8 <= len(data):
+        chunk_id = data[offset:offset + 4]
+        chunk_size = int.from_bytes(data[offset + 4:offset + 8], "little")
+        offset += 8
+        if chunk_size < 0:
+            break
+        available = data[offset:offset + chunk_size]
+        if chunk_id == b"data":
+            if len(available) % 2 == 1:
+                available = available[:-1]
+            return available
+        offset += chunk_size + (chunk_size & 1)
+    return b""
+
+
+def wav_pcm(data: bytes) -> bytes:
+    """Сырой PCM s16le или PCM из WAV. Конверт multipart (без поля file) — не звук, от него шипение."""
+    if not data:
+        return b""
+    if data[:4] == b"RIFF":
+        return wav_data_chunk(data)
+    looks_like_multipart = data.startswith(b"--") or b"Content-Disposition" in data[:500]
+    if looks_like_multipart:
+        riff_at = data.find(b"RIFF")
+        if riff_at == -1:
+            return b""
+        return wav_data_chunk(data[riff_at:])
+    if len(data) < 2:
+        return b""
+    if len(data) % 2 == 1:
+        data = data[:-1]
+    return data
+
+
+def pcm_to_wav(pcm: bytes, rate: int = 16000) -> bytes:
+    if len(pcm) % 2 == 1:
+        pcm = pcm[:-1]
+    header = struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF", 36 + len(pcm), b"WAVE", b"fmt ", 16, 1, 1,
+        rate, rate * 2, 2, 16, b"data", len(pcm),
+    )
+    return header + pcm
+
+
+def _live_payload_unlocked(connection_id: str) -> dict:
+    slot = LIVE_AUDIO.get(connection_id)
+    online = bool(slot) and time.time() - slot.get("updated", 0) < LIVE_TTL_S and slot.get("wav")
+    if not online:
+        return {"online": False, "audio_url": None, "seq": 0}
+    seq = slot["seq"]
+    return {"online": True, "audio_url": f"/api/v1/audio/live/{connection_id}?v={seq}", "seq": seq}
+
+
+def live_payload(connection_id: str) -> dict:
+    with LIVE_LOCK:
+        return _live_payload_unlocked(connection_id)
+
+
+def _no_store(payload: dict) -> JSONResponse:
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/v1/live/chunk", tags=["live"], summary="Живой фрагмент звука со Станции")
+def upload_live_chunk(file: UploadFile = File(...), auth: Auth = Depends(require_role("station"))):
+    conn = current_connection(auth)
+    data = file.file.read(MAX_AUDIO + 1)
+    if len(data) > MAX_AUDIO:
+        raise ApiError(413, "audio_too_large", "Аудио больше 10 МБ")
+    pcm = wav_pcm(data)
+    if len(pcm) < 2:
+        raise ApiError(422, "validation_error", "Нужен звук PCM 16 кГц или WAV")
+    with LIVE_LOCK:
+        slot = LIVE_AUDIO.setdefault(conn.id, {"seq": 0, "parts": []})
+        slot["seq"] += 1
+        parts = slot["parts"]
+        parts.append(pcm)
+        del parts[:-LIVE_MAX_PARTS]
+        slot["updated"] = time.time()
+        slot["wav"] = pcm_to_wav(b"".join(parts))
+        payload = _live_payload_unlocked(conn.id)
+    return _no_store(payload)
+
+
+@app.get("/api/v1/live/status", tags=["live"], summary="Статус трансляции Станции")
+def live_status(auth: Auth = Depends(current_auth)):
+    conn = optional_connection(auth)
+    if not conn:
+        return _no_store({"online": False, "audio_url": None, "seq": 0})
+    return _no_store(live_payload(conn.id))
+
+
+@app.get("/api/v1/audio/live/{connection_id}", tags=["live"], summary="Текущий wav Радионяни")
+def live_wav(connection_id: str):
+    with LIVE_LOCK:
+        slot = LIVE_AUDIO.get(connection_id)
+        fresh = bool(slot) and time.time() - slot.get("updated", 0) < LIVE_TTL_S
+        wav = slot.get("wav") if fresh else None
+    if not wav:
+        raise ApiError(404, "not_found", "Станция сейчас не передаёт звук")
+    return Response(
+        wav,
+        media_type="audio/wav",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Pragma": "no-cache",
+        },
+    )
+
+
+@app.get("/api/v1/audio/clips/{name}", tags=["events"], summary="Сохранённый клип события")
+def clip_wav(name: str):
+    if "/" in name or ".." in name or not name.endswith(".wav"):
+        raise ApiError(404, "not_found", "Запись не найдена")
+    path = os.path.join(MEDIA_DIR, "clips", name)
+    if not os.path.isfile(path):
+        raise ApiError(404, "not_found", "Запись не найдена")
+    with open(path, "rb") as handle:
+        body = handle.read()
+    return Response(body, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/v1/sounds", tags=["events"], summary="Последние звуки пары")
+def get_sounds(limit: int = Query(30, ge=1, le=100), auth: Auth = Depends(current_auth)):
+    conn = optional_connection(auth)
+    if not conn:
+        return {"items": [], "next_cursor": None, "has_more": False}
+    items = []
+    for doc in where("sounds", "connection_id", "==", conn.id).stream():
+        body = doc.to_dict()
+        started = body.get("started_at")
+        items.append({
+            "id": doc.id,
+            "type": body.get("type", "other"),
+            "confidence": body.get("confidence", 0),
+            "started_at": iso(started) if hasattr(started, "astimezone") else str(started),
+            "duration": body.get("duration", 0),
+            "audio_url": body.get("audio_url"),
+            "ai_summary": body.get("ai_summary"),
+        })
+    items.sort(key=lambda item: item["started_at"] or "", reverse=True)
+    page = items[:limit]
+    return {"items": page, "next_cursor": None, "has_more": len(items) > limit}
 
 
 @app.post("/api/v1/live/sessions", tags=["live"], summary="Начать Радионяню (Наблюдатель)")

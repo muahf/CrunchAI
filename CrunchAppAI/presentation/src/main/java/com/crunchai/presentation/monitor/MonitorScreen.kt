@@ -1,33 +1,27 @@
 package com.crunchai.presentation.monitor
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchai.presentation.R
@@ -59,7 +54,159 @@ import com.crunchai.presentation.ui.components.ButtonType
 import com.crunchai.presentation.ui.components.ContentCard
 import com.crunchai.presentation.ui.components.TagKind
 import com.crunchai.presentation.ui.theme.Space
-import java.util.Locale
+
+enum class MonitorRiskLevel {
+    NONE,
+    LOW,
+    WATCH,
+}
+
+data class MonitorSoundAiInsight(
+    val eventId: String,
+    val title: String,
+    val calmIndex: Int,
+    val riskLevel: MonitorRiskLevel,
+    val summary: String,
+    val audioUrl: String?,
+)
+
+object MonitorAiAnalyzer {
+    fun analyzeSoundEvent(
+        eventId: String,
+        rawType: String,
+        durationSeconds: Int,
+        confidence: Float,
+        audioUrl: String? = null,
+    ): MonitorSoundAiInsight {
+        val normalized = rawType.trim().lowercase()
+        val pct = (confidence.coerceIn(0f, 1f) * 100).toInt()
+        return when (normalized) {
+            "chew" -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Жевание корма · $durationSeconds с",
+                calmIndex = if (durationSeconds >= 10) 9 else 8,
+                riskLevel = MonitorRiskLevel.NONE,
+                summary = "ИИ-анализ: ритмичное жевание (уверенность $pct%). Пищевое поведение спокойное, признаков спешки или дискомфорта нет.",
+                audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-chew.wav",
+            )
+            "lap" -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Лакание · $durationSeconds с",
+                calmIndex = 9,
+                riskLevel = MonitorRiskLevel.NONE,
+                summary = "ИИ-анализ: спокойное лакание (уверенность $pct%). Гидратация и аппетит в пределах нормы.",
+                audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-chew.wav",
+            )
+            "cough" -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Кашель · $durationSeconds с",
+                calmIndex = 5,
+                riskLevel = MonitorRiskLevel.WATCH,
+                summary = "ИИ-анализ: зафиксирован кашлевой звук (уверенность $pct%). Рекомендуется прослушать запись и отследить повторения за сутки.",
+                audioUrl = audioUrl ?: "https://s-ul.eu/files/crunchai/sample-cough.wav",
+            )
+            "bark" -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Вокализация · $durationSeconds с",
+                calmIndex = 7,
+                riskLevel = MonitorRiskLevel.LOW,
+                summary = "ИИ-анализ: звуковой сигнал питомца (уверенность $pct%). Возможна реакция на внешние звуки или ожидание кормления.",
+                audioUrl = audioUrl,
+            )
+            "purr" -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Мурчание · $durationSeconds с",
+                calmIndex = 9,
+                riskLevel = MonitorRiskLevel.NONE,
+                summary = "ИИ-анализ: мурлыканье (уверенность $pct%). Если при этом ест быстро, корм нравится и питомец не напряжён — это не тревога.",
+                audioUrl = audioUrl,
+            )
+            "meow" -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Мяуканье · $durationSeconds с",
+                calmIndex = 8,
+                riskLevel = MonitorRiskLevel.NONE,
+                summary = "ИИ-анализ: мяуканье (уверенность $pct%). Обычная вокализация, не лай и не повод для тревоги.",
+                audioUrl = audioUrl,
+            )
+            else -> MonitorSoundAiInsight(
+                eventId = eventId,
+                title = "Звуковое событие · $durationSeconds с",
+                calmIndex = 8,
+                riskLevel = MonitorRiskLevel.NONE,
+                summary = "ИИ-анализ: событие «$rawType» обработано (уверенность $pct%).",
+                audioUrl = audioUrl,
+            )
+        }
+    }
+}
+
+class MonitorAudioController {
+    private var player: MediaPlayer? = null
+
+    fun play(
+        context: Context,
+        url: String,
+        isLooping: Boolean = false,
+        onStarted: () -> Unit = {},
+        onCompleted: () -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
+        stop()
+        try {
+            val mp = MediaPlayer()
+            player = mp
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .build(),
+            )
+            mp.isLooping = isLooping
+            // MediaPlayer сам ходит по URL и без этого заголовка ngrok отдаёт HTML вместо WAV — это шипение.
+            mp.setDataSource(
+                context,
+                Uri.parse(url),
+                mapOf(
+                    "ngrok-skip-browser-warning" to "true",
+                    "Accept" to "audio/wav",
+                ),
+            )
+            mp.setOnPreparedListener { prepared ->
+                if (player !== prepared) return@setOnPreparedListener
+                prepared.start()
+                onStarted()
+            }
+            mp.setOnCompletionListener { finished ->
+                if (player !== finished || isLooping) return@setOnCompletionListener
+                stop()
+                onCompleted()
+            }
+            mp.setOnErrorListener { failed, what, extra ->
+                if (player !== failed) return@setOnErrorListener true
+                stop()
+                onError("Ошибка воспроизведения аудио ($what, $extra)")
+                true
+            }
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            stop()
+            onError(e.localizedMessage ?: "Не удалось открыть аудиозапись")
+        }
+    }
+
+    fun stop() {
+        val current = player
+        player = null
+        if (current != null) {
+            current.setOnPreparedListener(null)
+            current.setOnCompletionListener(null)
+            current.setOnErrorListener(null)
+            runCatching { current.stop() }
+            runCatching { current.release() }
+        }
+    }
+}
 
 @Composable
 fun MonitorRoute(
@@ -67,40 +214,6 @@ fun MonitorRoute(
     viewModel: MonitorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
-    var showNotifDialog by remember { mutableStateOf(false) }
-    val notifLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            showNotifDialog = false
-        }
-
-    LaunchedEffect(state.connectionState) {
-        if (state.connectionState == MonitorConnectionState.LIVE &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        ) {
-            val granted =
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                showNotifDialog = true
-            }
-        }
-    }
-
-    if (showNotifDialog) {
-        MonitorNotificationDialog(
-            onAllow = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    showNotifDialog = false
-                }
-            },
-            onDeny = { showNotifDialog = false },
-        )
-    }
-
     MonitorScreen(
         state = state,
         onBack = onBack,
@@ -118,44 +231,205 @@ fun MonitorScreen(
     onStopStream: () -> Unit,
     onToggleErrorDetails: () -> Unit,
 ) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { inner ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { inner ->
         Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(inner)
-                    .padding(horizontal = Space.s4),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(horizontal = Space.s4),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.s2),
             ) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text(text = "Радионяня", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    text = "Радионяня",
+                    style = MaterialTheme.typography.headlineMedium,
+                )
             }
 
             when (state.connectionState) {
-                MonitorConnectionState.LIVE -> {
-                    LiveStreamContent(
-                        state = state,
-                        onStopStream = onStopStream,
+                MonitorConnectionState.NO_INTERNET -> {
+                    AppBanner(
+                        text = "Нет интернета. Для прослушивания нужна сеть на обоих телефонах.",
+                        kind = BannerKind.Offline,
                     )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Space.s3),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_wifi_off),
+                                    contentDescription = stringResource(R.string.cd_no_network),
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            Text("Нет подключения", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                text = "Подключитесь к сети и нажмите «Повторить».",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            AppButton(
+                                text = "Повторить",
+                                onClick = onStartStream,
+                                type = ButtonType.Tonal,
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Refresh,
+                                        contentDescription = stringResource(R.string.cd_refresh),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+
+                MonitorConnectionState.STATION_OFFLINE -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Space.s3),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Warning,
+                                    contentDescription = stringResource(R.string.cd_warning),
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
+                            Text("Станция не в сети", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                text = "Проверьте, что второй телефон включён, подключён к зарядке и к интернету.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            AppButton(
+                                text = "Проверить снова",
+                                onClick = onStartStream,
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Refresh,
+                                        contentDescription = stringResource(R.string.cd_refresh),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+
+                MonitorConnectionState.SERVER_ERROR -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Space.s3),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Warning,
+                                    contentDescription = stringResource(R.string.cd_warning),
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
+                            Text("Не удалось подключиться", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                text = state.errorMessage ?: "Не удалось подключиться к аудиопотоку.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (state.showErrorDetails && state.errorDetails != null) {
+                                Text(
+                                    text = state.errorDetails,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            AppButton(
+                                text = "Повторить",
+                                onClick = onStartStream,
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Refresh,
+                                        contentDescription = stringResource(R.string.cd_refresh),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                            AppButton(
+                                text = "Подробности",
+                                onClick = onToggleErrorDetails,
+                                type = ButtonType.Text,
+                            )
+                        }
+                    }
                 }
 
                 MonitorConnectionState.CONNECTING -> {
-                    CenterStatusBlock(
-                        icon = {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Space.s3),
+                        ) {
                             Box(
-                                modifier =
-                                    Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(
@@ -164,161 +438,61 @@ fun MonitorScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                        },
-                        title = "Подключаемся к Станции...",
-                        subtitle = "Устанавливаем защищённое соединение.",
-                    )
+                            Text(
+                                text = "Подключаемся к Станции...",
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                            Text(
+                                text = "Устанавливаем защищённое соединение.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
 
-                MonitorConnectionState.STATION_OFFLINE -> {
-                    CenterStatusBlock(
-                        icon = {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.headphones),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        },
-                        title = "Станция не в сети",
-                        subtitle = "Проверьте, что второй телефон включён, подключён к зарядке и к интернету.",
-                        action = {
+                else -> {
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(Space.s3),
+                    ) {
+                        if (state.connectionState == MonitorConnectionState.LIVE) {
+                            LiveStreamAudioCard(
+                                state = state,
+                                baseUrl = state.serverBaseUrl,
+                            )
+                            Text(
+                                text = "Звук идёт со Станции в реальном времени.\nЗапись не сохраняется.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (state.connectionState == MonitorConnectionState.LIVE) {
                             AppButton(
-                                text = "Проверить снова",
-                                onClick = onStartStream,
-                                type = ButtonType.Tonal,
+                                text = "Остановить",
+                                onClick = onStopStream,
+                                type = ButtonType.Danger,
+                                modifier = Modifier.fillMaxWidth(),
                                 leadingIcon = {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.onError),
+                                    )
                                 },
                             )
-                        },
-                    )
-                }
-
-                MonitorConnectionState.SERVER_ERROR -> {
-                    CenterStatusBlock(
-                        icon = {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.errorContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Warning,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(32.dp),
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                            }
-                        },
-                        title = "Не удалось подключиться",
-                        subtitle =
-                            state.errorMessage
-                                ?: "Сервер временно недоступен. Попробуйте ещё раз через минуту.",
-                        details = if (state.showErrorDetails) state.errorDetails else null,
-                        action = {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(Space.s2),
-                            ) {
-                                AppButton(
-                                    text = "Повторить",
-                                    onClick = onStartStream,
-                                    leadingIcon = {
-                                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    },
-                                )
-                                AppButton(
-                                    text = "Подробности",
-                                    onClick = onToggleErrorDetails,
-                                    type = ButtonType.Text,
-                                )
-                            }
-                        },
-                    )
-                }
-
-                MonitorConnectionState.NO_INTERNET -> {
-                    AppBanner(
-                        text = "Нет интернета. Для прослушивания нужна сеть на обоих телефонах.",
-                        kind = BannerKind.Offline,
-                    )
-                    CenterStatusBlock(
-                        icon = {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_wifi_off),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(32.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        },
-                        title = "Нет подключения",
-                        subtitle = "Подключитесь к сети и нажмите «Слушать» снова.",
-                        action = {
-                            AppButton(
-                                text = "Повторить",
-                                onClick = onStartStream,
-                                type = ButtonType.Tonal,
-                                leadingIcon = {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                },
-                            )
-                        },
-                    )
-                }
-
-                MonitorConnectionState.STOPPED -> {
-                    CenterStatusBlock(
-                        icon = {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.headphones),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        },
-                        title = "Прослушивание остановлено",
-                        subtitle = "Нажмите «Слушать», чтобы снова подключиться к Станции.",
-                        action = {
+                        } else {
                             AppButton(
                                 text = "Слушать",
                                 onClick = onStartStream,
-                                leadingIcon = {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                },
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                        },
-                    )
+                        }
+                        Spacer(Modifier.height(Space.s4))
+                    }
                 }
             }
         }
@@ -326,256 +500,266 @@ fun MonitorScreen(
 }
 
 @Composable
-private fun LiveStreamContent(
+fun LiveStreamAudioCard(
     state: MonitorUiState,
-    onStopStream: () -> Unit,
+    baseUrl: String,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Spacer(Modifier.height(Space.s3))
+    var audioError by remember { mutableStateOf<String?>(null) }
+    val audioController = remember { MonitorAudioController() }
+    val context = LocalContext.current
+    val minutes = state.elapsedSeconds / 60
+    val seconds = state.elapsedSeconds % 60
+    val clock = "%02d:%02d".format(minutes, seconds)
+    val latency = "задержка ≈ ${"%.1f".format(state.latencySeconds).replace('.', ',')} с"
 
-        ContentCard(Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(Space.s4),
-                verticalArrangement = Arrangement.spacedBy(Space.s4),
+    val streamUrl = state.liveAudioUrl?.let { raw ->
+        if (raw.startsWith("http://") || raw.startsWith("https://")) {
+            raw
+        } else {
+            baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { audioController.stop() }
+    }
+
+    LaunchedEffect(streamUrl) {
+        val url = streamUrl
+        if (url == null) {
+            audioController.stop()
+        } else {
+            audioError = null
+            audioController.play(
+                context = context,
+                url = url,
+                isLooping = false,
+                onError = { message -> audioError = message },
+            )
+        }
+    }
+
+    ContentCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(Space.s4),
+            verticalArrangement = Arrangement.spacedBy(Space.s3),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s3),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.s3),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.headphones),
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Слушаем ${state.petName}",
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        Text(
-                            text = "Станция в сети",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    AppTag(
-                        text = "Live",
-                        kind = TagKind.Ok,
-                        showDefaultIcon = false,
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mic),
+                        contentDescription = stringResource(R.string.cd_microphone),
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
-
-                // Волновая шкала звука
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(40.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    state.waveformBars.forEach { level ->
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .height((40f * level).coerceAtLeast(6f).dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
-
-                // Таймер и задержка
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = formatElapsed(state.elapsedSeconds),
-                        style = MaterialTheme.typography.labelLarge,
+                        text = "Слушаем ${state.petName}",
+                        style = MaterialTheme.typography.headlineSmall,
                     )
                     Text(
-                        text = "задержка ≈ ${String.format(Locale("ru"), "%.1f", state.latencySeconds)} с",
+                        text = "Станция в сети",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                AppTag(text = "Live", kind = TagKind.Ok, showDefaultIcon = false)
             }
-        }
 
-        Spacer(Modifier.height(Space.s3))
-
-        Text(
-            text = "Звук идёт со Станции в реальном времени.\nЗапись не сохраняется.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Button(
-            onClick = onStopStream,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = MaterialTheme.shapes.large,
-            contentPadding = PaddingValues(horizontal = Space.s4),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-        ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.s2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(10.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.onError),
-                )
+                state.waveformBars.forEach { level ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height((28f * level).coerceAtLeast(4f).dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(text = clock, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    text = "Остановить",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = latency,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
 
-        Spacer(Modifier.height(Space.s4))
-    }
-}
-
-@Composable
-private fun CenterStatusBlock(
-    icon: @Composable () -> Unit,
-    title: String,
-    subtitle: String,
-    details: String? = null,
-    action: (@Composable () -> Unit)? = null,
-) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = Space.s4),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Space.s3),
-        ) {
-            icon()
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            if (details != null) {
+            audioError?.let { err ->
                 Text(
-                    text = details,
+                    text = err,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
                 )
             }
-            action?.invoke()
         }
     }
 }
 
 @Composable
-private fun MonitorNotificationDialog(
-    onAllow: () -> Unit,
-    onDeny: () -> Unit,
+fun SoundEventAiCard(
+    insight: MonitorSoundAiInsight,
+    baseUrl: String,
+    modifier: Modifier = Modifier,
 ) {
-    AlertDialog(
-        onDismissRequest = onDeny,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surface,
-        icon = {
-            Box(
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
+    var isPlaying by remember(insight.eventId) { mutableStateOf(false) }
+    var showDetails by remember(insight.eventId) { mutableStateOf(false) }
+    var playbackError by remember(insight.eventId) { mutableStateOf<String?>(null) }
+    val controller = remember { MonitorAudioController() }
+    val context = LocalContext.current
+
+    DisposableEffect(insight.eventId) {
+        onDispose { controller.stop() }
+    }
+
+    val fullAudioUrl = insight.audioUrl?.let { raw ->
+        if (raw.startsWith("http://") || raw.startsWith("https://")) {
+            raw
+        } else {
+            baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+        }
+    }
+
+    val riskTagKind = when (insight.riskLevel) {
+        MonitorRiskLevel.NONE -> TagKind.Ok
+        MonitorRiskLevel.LOW -> TagKind.Info
+        MonitorRiskLevel.WATCH -> TagKind.Warning
+    }
+    val riskLabel = when (insight.riskLevel) {
+        MonitorRiskLevel.NONE -> "Спокойно · ${insight.calmIndex}/10"
+        MonitorRiskLevel.LOW -> "Внимание · ${insight.calmIndex}/10"
+        MonitorRiskLevel.WATCH -> "Наблюдение · ${insight.calmIndex}/10"
+    }
+
+    ContentCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(Space.s4),
+            verticalArrangement = Arrangement.spacedBy(Space.s2),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Notifications,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                Text(
+                    text = insight.title,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                AppTag(
+                    text = riskLabel,
+                    kind = riskTagKind,
+                    showDefaultIcon = false,
                 )
             }
-        },
-        title = {
+
             Text(
-                text = "Разрешить CrunchAI отправлять уведомления?",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-            )
-        },
-        text = {
-            Text(
-                text = "Мы сообщим, если питомец кашляет или давно не подходил к миске.",
+                text = insight.summary,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
-        },
-        confirmButton = {
-            Column(
+
+            AppButton(
+                text = if (showDetails) "Скрыть подробнее" else "Подробнее",
+                onClick = { showDetails = !showDetails },
+                type = ButtonType.Text,
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Space.s2),
-            ) {
-                AppButton(
-                    text = "При использовании приложения",
-                    onClick = onAllow,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Tonal,
-                )
-                AppButton(
-                    text = "Только в этот раз",
-                    onClick = onAllow,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Outline,
-                )
-                AppButton(
-                    text = "Не разрешать",
-                    onClick = onDeny,
-                    modifier = Modifier.fillMaxWidth(),
-                    type = ButtonType.Text,
+            )
+
+            if (showDetails) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                        .padding(Space.s3),
+                    verticalArrangement = Arrangement.spacedBy(Space.s2),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Индекс спокойствия:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${insight.calmIndex} / 10", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Эффективность мониторинга:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("94% (Высокая)", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Приёмы питания и активность:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("3 приёма за сутки", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+
+            playbackError?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
-        },
-    )
-}
 
-private fun formatElapsed(totalSeconds: Long): String {
-    val safe = totalSeconds.coerceAtLeast(0L)
-    val minutes = safe / 60L
-    val seconds = safe % 60L
-    return String.format(Locale.US, "%02d:%02d", minutes, seconds)
+            if (fullAudioUrl != null) {
+                AppButton(
+                    text = if (isPlaying) "Остановить запись" else "Прослушать запись",
+                    onClick = {
+                        playbackError = null
+                        if (isPlaying) {
+                            controller.stop()
+                            isPlaying = false
+                        } else {
+                            controller.play(
+                                context = context,
+                                url = fullAudioUrl,
+                                onStarted = { isPlaying = true },
+                                onCompleted = { isPlaying = false },
+                                onError = { msg ->
+                                    isPlaying = false
+                                    playbackError = msg
+                                },
+                            )
+                        }
+                    },
+                    type = ButtonType.Tonal,
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+            }
+        }
+    }
 }

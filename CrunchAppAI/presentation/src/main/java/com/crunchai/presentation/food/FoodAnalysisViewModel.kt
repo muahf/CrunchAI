@@ -6,6 +6,7 @@ import com.crunchai.presentation.common.toUserMessage
 import com.crunchai.presentation.navigation.FoodAnalysisMode
 import com.example.crunchai.domain.common.DomainError
 import com.example.crunchai.domain.common.DomainResult
+import com.example.crunchai.domain.port.PhotoFileStore
 import com.example.crunchai.domain.usecase.AnalyzeBowlPhotoUseCase
 import com.example.crunchai.domain.usecase.AnalyzeFeedLabelUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,12 +24,37 @@ class FoodAnalysisViewModel
     constructor(
         private val analyzeBowlPhoto: AnalyzeBowlPhotoUseCase,
         private val analyzeFeedLabel: AnalyzeFeedLabelUseCase,
+        private val photoFileStore: PhotoFileStore = PhotoFileStore.Empty,
     ) : ViewModel() {
         private val _state = MutableStateFlow(FoodAnalysisUiState())
         val state: StateFlow<FoodAnalysisUiState> = _state.asStateFlow()
 
         private var pendingMode: FoodAnalysisMode? = null
         private var pendingBytes: ByteArray? = null
+
+        init {
+            loadCachedPhotos()
+        }
+
+        private fun loadCachedPhotos() {
+            fun slot(name: String): PhotoSlot? = photoFileStore.read(name)?.let { PhotoSlot(it, Instant.now()) }
+            val beforeSlot = slot("crunch_bowl_before.jpg")
+            val afterSlot = slot("crunch_bowl_after.jpg")
+            val labelSlot = slot("crunch_feed_label.jpg")
+            if (beforeSlot != null || afterSlot != null || labelSlot != null) {
+                _state.update {
+                    it.copy(
+                        bowlBeforePhoto = beforeSlot,
+                        bowlAfterPhoto = afterSlot,
+                        feedLabelPhoto = labelSlot,
+                    )
+                }
+            }
+        }
+
+        private fun saveCacheFile(filename: String, bytes: ByteArray) {
+            runCatching { photoFileStore.write(filename, bytes) }
+        }
 
         fun setInitialMode(mode: FoodAnalysisMode) {
             _state.update { it.copy(mode = mode) }
@@ -58,26 +84,31 @@ class FoodAnalysisViewModel
             _state.update { s ->
                 when (targetMode) {
                     FoodAnalysisMode.BOWL -> {
+                        val slot = PhotoSlot(bytes, now)
                         if (s.bowlBeforePhoto == null) {
+                            saveCacheFile("crunch_bowl_before.jpg", bytes)
                             s.copy(
                                 mode = FoodAnalysisMode.BOWL,
-                                bowlBeforePhoto = PhotoSlot(bytes, now),
+                                bowlBeforePhoto = slot,
                                 serverError = null,
                                 isOfflinePending = false,
                             )
                         } else {
+                            saveCacheFile("crunch_bowl_after.jpg", bytes)
                             s.copy(
                                 mode = FoodAnalysisMode.BOWL,
-                                bowlAfterPhoto = PhotoSlot(bytes, now),
+                                bowlAfterPhoto = slot,
                                 serverError = null,
                                 isOfflinePending = false,
                             )
                         }
                     }
                     FoodAnalysisMode.LABEL -> {
+                        val slot = PhotoSlot(bytes, now)
+                        saveCacheFile("crunch_feed_label.jpg", bytes)
                         s.copy(
                             mode = FoodAnalysisMode.LABEL,
-                            feedLabelPhoto = PhotoSlot(bytes, now),
+                            feedLabelPhoto = slot,
                             serverError = null,
                             isOfflinePending = false,
                         )

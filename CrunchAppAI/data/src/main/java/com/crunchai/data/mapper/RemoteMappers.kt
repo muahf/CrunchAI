@@ -16,7 +16,9 @@ import com.example.crunchai.domain.model.PairingSession
 import com.example.crunchai.domain.model.PairingStatus
 import com.example.crunchai.domain.model.PhotoKind
 import com.example.crunchai.domain.model.SoundEvent
+import com.example.crunchai.domain.model.SoundType
 import com.example.crunchai.domain.model.SyncReport
+import com.example.crunchai.domain.model.SyncStatus
 import java.time.Instant
 
 /** Сервер принимает тип звука строчными буквами: "cough", "chew"... */
@@ -27,6 +29,20 @@ fun SoundEvent.toDto(): SoundEventDto =
         confidence = confidence.toDouble(),
         startedAt = startedAt.toString(),
         duration = durationSeconds,
+        audioUrl = audioUrl,
+        aiSummary = summary,
+    )
+
+fun SoundEventDto.toDomain(): SoundEvent =
+    SoundEvent(
+        id = id,
+        type = SoundType.entries.find { it.name.equals(type, ignoreCase = true) } ?: SoundType.OTHER,
+        confidence = confidence.toFloat(),
+        startedAt = Instant.parse(startedAt),
+        durationSeconds = duration,
+        syncStatus = SyncStatus.SENT,
+        audioUrl = audioUrl,
+        summary = aiSummary,
     )
 
 fun SyncReportDto.toDomain(): SyncReport =

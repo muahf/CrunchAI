@@ -8,6 +8,9 @@
     <string name="cd_scan_qr">Scan QR code</string>
     <string name="cd_station_info">Pairing and information</string>
     <string name="cd_microphone">Microphone</string>
+    <string name="cd_no_network">No network</string>
+    <string name="cd_warning">Warning</string>
+    <string name="cd_refresh">Retry</string>
     <string name="cd_camera">Camera</string>
     <string name="cd_pet">Pet</string>
     <string name="error_title">Could not load</string>

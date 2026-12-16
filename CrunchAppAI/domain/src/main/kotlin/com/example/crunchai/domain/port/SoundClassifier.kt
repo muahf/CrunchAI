@@ -5,6 +5,8 @@ import com.example.crunchai.domain.model.SoundType
 data class Classification(
     val type: SoundType,
     val confidence: Float,
+    /** Подпись из макета: «Хруст», «Чавканье», «Кашель», «Тишина». */
+    val label: String? = null,
 )
 
 /** Распознаватель звука. Реальный: YAMNet. Для тестов: FakeSoundClassifier. */

@@ -13,6 +13,10 @@ import com.crunchai.data.remote.dto.SyncBatchRequestDto
 import com.crunchai.data.remote.dto.SyncReportDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import com.crunchai.data.remote.dto.AudioUploadResponseDto
+import com.crunchai.data.remote.dto.LiveStatusDto
+import com.crunchai.data.remote.dto.PetPhotoResponseDto
+import com.crunchai.data.remote.dto.SoundEventDto
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
@@ -30,6 +34,36 @@ interface CrunchApi {
     suspend fun sendEvents(
         @Body body: SyncBatchRequestDto,
     ): SyncReportDto
+
+    @GET("sounds")
+    suspend fun getSounds(
+        @Query("limit") limit: Int = 30,
+    ): PageDto<SoundEventDto>
+
+    @Multipart
+    @POST("events/audio")
+    suspend fun uploadAudio(
+        @Part file: MultipartBody.Part,
+        @Part("id") id: RequestBody,
+        @Part("type") type: RequestBody,
+        @Part("duration") duration: RequestBody,
+        @Part("confidence") confidence: RequestBody,
+    ): AudioUploadResponseDto
+
+    @Multipart
+    @POST("live/chunk")
+    suspend fun uploadLiveChunk(
+        @Part file: MultipartBody.Part,
+    ): LiveStatusDto
+
+    @GET("live/status")
+    suspend fun liveStatus(): LiveStatusDto
+
+    @Multipart
+    @POST("pet/photo")
+    suspend fun uploadPetPhoto(
+        @Part photo: MultipartBody.Part,
+    ): PetPhotoResponseDto
 
     // --- Дневник ---
     @GET("meals")

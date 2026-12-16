@@ -10,6 +10,7 @@ data class PetProfileUiState(
     val weightKgInput: String = "",
     val bodyScore: Int? = null,
     val photoUri: String? = null,
+    val userEmail: String? = null,
     val isSaving: Boolean = false,
     val isOffline: Boolean = false,
     val serverError: String? = null,

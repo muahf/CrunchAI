@@ -9,9 +9,10 @@ import java.time.Instant
 data class HomeUiState(
     val selectedPeriod: DiaryPeriod = DiaryPeriod.WEEK,
     val pet: Pet? = null,
+    val userEmail: String? = null,
     val contentState: HomeContentState = HomeContentState.Loading,
     val offlineSince: Instant? = null,
-    val isStationPaired: Boolean = false,
+    val isStationPaired: Boolean = true,
 )
 
 sealed interface HomeContentState {

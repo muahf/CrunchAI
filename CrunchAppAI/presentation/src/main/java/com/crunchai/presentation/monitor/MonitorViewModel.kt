@@ -2,6 +2,9 @@ package com.crunchai.presentation.monitor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.crunchai.domain.common.DomainError
+import com.example.crunchai.domain.common.DomainResult
+import com.example.crunchai.domain.usecase.ListRecentSoundsUseCase
 import com.example.crunchai.domain.usecase.ObservePetUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -19,6 +22,8 @@ class MonitorViewModel
     @Inject
     constructor(
         private val observePetUseCase: ObservePetUseCase,
+        private val listRecentSounds: ListRecentSoundsUseCase? = null,
+        private val appConfig: com.example.crunchai.domain.port.AppConfig? = null,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(MonitorUiState())
         val uiState: StateFlow<MonitorUiState> = _uiState.asStateFlow()
@@ -26,6 +31,9 @@ class MonitorViewModel
         private var connectJob: Job? = null
         private var timerJob: Job? = null
         private var waveJob: Job? = null
+        private var pollJob: Job? = null
+        private var lastServerLiveUrl: String? = null
+        private var liveReplayNonce = 0
 
         init {
             observePet()
@@ -44,30 +52,106 @@ class MonitorViewModel
 
         fun startStream() {
             cancelStreamJobs()
+            lastServerLiveUrl = null
+            liveReplayNonce = 0
+            val baseUrl = appConfig?.apiBaseUrl?.substringBefore("/api/v1")?.trimEnd('/') ?: "http://10.0.2.2:8000"
             _uiState.update {
                 it.copy(
                     connectionState = MonitorConnectionState.CONNECTING,
                     elapsedSeconds = 0L,
+                    serverBaseUrl = baseUrl,
+                    liveAudioUrl = null,
+                    isStationOnline = true,
                     errorMessage = null,
                     errorDetails = null,
                     showErrorDetails = false,
                 )
             }
+            startTimer()
+            startWaveform()
+            startLivePolling()
+        }
 
-            connectJob =
+        private fun startLivePolling() {
+            pollJob?.cancel()
+            pollJob =
                 viewModelScope.launch {
-                    delay(900)
-                    if (!_uiState.value.isStationOnline) {
-                        _uiState.update {
-                            it.copy(connectionState = MonitorConnectionState.STATION_OFFLINE)
+                    while (true) {
+                        val phase = _uiState.value.connectionState
+                        val keepPolling =
+                            phase == MonitorConnectionState.CONNECTING ||
+                                phase == MonitorConnectionState.LIVE ||
+                                phase == MonitorConnectionState.STATION_OFFLINE ||
+                                phase == MonitorConnectionState.SERVER_ERROR ||
+                                phase == MonitorConnectionState.NO_INTERNET
+                        if (keepPolling && listRecentSounds != null) {
+                            runCatching {
+                                when (val status = listRecentSounds.liveStatus()) {
+                                    is DomainResult.Success -> {
+                                        val live = status.value
+                                        val audioUrl = live.audioUrl
+                                        if (live.online && audioUrl != null) {
+                                            val playbackUrl = nextLivePlaybackUrl(audioUrl)
+                                            _uiState.update {
+                                                it.copy(
+                                                    connectionState = MonitorConnectionState.LIVE,
+                                                    isStationOnline = true,
+                                                    liveAudioUrl = playbackUrl,
+                                                    errorMessage = null,
+                                                )
+                                            }
+                                        } else {
+                                            lastServerLiveUrl = null
+                                            _uiState.update {
+                                                it.copy(
+                                                    connectionState = MonitorConnectionState.STATION_OFFLINE,
+                                                    isStationOnline = false,
+                                                    liveAudioUrl = null,
+                                                    waveformBars = List(24) { 0.12f },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    is DomainResult.Failure -> {
+                                        val offline = status.error == DomainError.Offline
+                                        lastServerLiveUrl = null
+                                        _uiState.update {
+                                            it.copy(
+                                                connectionState =
+                                                    if (offline) {
+                                                        MonitorConnectionState.NO_INTERNET
+                                                    } else {
+                                                        MonitorConnectionState.SERVER_ERROR
+                                                    },
+                                                liveAudioUrl = null,
+                                                errorMessage = "Сервер временно недоступен. Попробуйте ещё раз через минуту.",
+                                                errorDetails = status.error.toString(),
+                                                waveformBars = List(24) { 0.12f },
+                                            )
+                                        }
+                                    }
+                                }
+                                when (val sounds = listRecentSounds()) {
+                                    is DomainResult.Success -> {
+                                        val events = sounds.value
+                                        val insights =
+                                            events.map { event ->
+                                                MonitorAiAnalyzer.analyzeSoundEvent(
+                                                    eventId = event.id,
+                                                    rawType = event.type.name.lowercase(),
+                                                    durationSeconds = event.durationSeconds,
+                                                    confidence = event.confidence,
+                                                    audioUrl = event.audioUrl,
+                                                )
+                                            }
+                                        _uiState.update { it.copy(recentInsights = insights) }
+                                    }
+                                    else -> Unit
+                                }
+                            }
                         }
-                        return@launch
+                        delay(600L)
                     }
-                    _uiState.update {
-                        it.copy(connectionState = MonitorConnectionState.LIVE)
-                    }
-                    startTimer()
-                    startWaveform()
                 }
         }
 
@@ -128,6 +212,19 @@ class MonitorViewModel
             }
         }
 
+        /**
+         * Сервер кладёт в ссылку ?v=seq. Пока номер растёт, плеер открывает новый фрагмент.
+         * Если ссылка та же (файл перезаписан без seq), добавляем p=, иначе клип кончается и стоит тишина.
+         */
+        private fun nextLivePlaybackUrl(audioUrl: String): String {
+            val changed = audioUrl != lastServerLiveUrl
+            lastServerLiveUrl = audioUrl
+            if (changed && (audioUrl.contains("?v=") || audioUrl.contains("&v="))) return audioUrl
+            liveReplayNonce += 1
+            val separator = if ('?' in audioUrl) "&" else "?"
+            return "$audioUrl${separator}p=$liveReplayNonce"
+        }
+
         private fun startTimer() {
             timerJob?.cancel()
             timerJob =
@@ -163,6 +260,7 @@ class MonitorViewModel
             connectJob?.cancel()
             timerJob?.cancel()
             waveJob?.cancel()
+            pollJob?.cancel()
         }
 
         private fun defaultMonitorWaveform(): List<Float> =
