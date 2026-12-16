@@ -32,9 +32,10 @@ object ObserverMealsCalculator {
         zone: ZoneId = ZoneId.systemDefault(),
         today: LocalDate = LocalDate.now(zone),
     ): ObserverDailyStats {
-        val todayMeals = meals.filter { meal ->
-            meal.startedAt.atZone(zone).toLocalDate() == today
-        }
+        val todayMeals =
+            meals.filter { meal ->
+                meal.startedAt.atZone(zone).toLocalDate() == today
+            }
         val count = todayMeals.size
         val sourceForCalm = if (todayMeals.isNotEmpty()) todayMeals else meals
         val avg =
@@ -56,9 +57,10 @@ object ObserverMealsCalculator {
         newMeal: Meal,
         zone: ZoneId = ZoneId.systemDefault(),
     ): Pair<List<Meal>, ObserverDailyStats> {
-        val updated = (listOf(newMeal) + currentMeals)
-            .distinctBy { it.id }
-            .sortedByDescending { it.startedAt }
+        val updated =
+            (listOf(newMeal) + currentMeals)
+                .distinctBy { it.id }
+                .sortedByDescending { it.startedAt }
         return updated to computeStats(updated, zone)
     }
 
@@ -72,7 +74,7 @@ object ObserverMealsCalculator {
         val calmIndex =
             when {
                 aiComment?.contains("тревог", ignoreCase = true) == true ||
-                        aiComment?.contains("риск", ignoreCase = true) == true -> 7
+                    aiComment?.contains("риск", ignoreCase = true) == true -> 7
                 (eatenPercent ?: 75) >= 50 -> 9
                 else -> 8
             }
@@ -87,95 +89,98 @@ object ObserverMealsCalculator {
 
 @HiltViewModel
 class HomeViewModel
-@Inject
-constructor(
-    private val observePetUseCase: ObservePetUseCase,
-    private val getDiaryUseCase: GetDiaryUseCase,
-) : ViewModel() {
-    private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    @Inject
+    constructor(
+        private val observePetUseCase: ObservePetUseCase,
+        private val getDiaryUseCase: GetDiaryUseCase,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(HomeUiState())
+        val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    init {
-        observePet()
-        loadDiary(_uiState.value.selectedPeriod)
-    }
-
-    fun onPeriodSelected(period: DiaryPeriod) {
-        if (_uiState.value.selectedPeriod == period) return
-        _uiState.update { it.copy(selectedPeriod = period) }
-        loadDiary(period)
-    }
-
-    fun onRetry() {
-        loadDiary(_uiState.value.selectedPeriod)
-    }
-
-    fun setStationPaired(isPaired: Boolean) {
-        _uiState.update { it.copy(isStationPaired = isPaired) }
-    }
-
-    fun onMealAdded(newMeal: Meal, zone: ZoneId = ZoneId.systemDefault()) {
-        _uiState.update { state ->
-            val existingMeals =
-                when (val current = state.contentState) {
-                    is HomeContentState.Content -> current.meals
-                    else -> emptyList()
-                }
-            val existingAnomalies =
-                when (val current = state.contentState) {
-                    is HomeContentState.Content -> current.anomalies
-                    else -> emptyList()
-                }
-            val (updatedMeals, _) =
-                ObserverMealsCalculator.appendMealAndRecalculate(
-                    currentMeals = existingMeals,
-                    newMeal = newMeal,
-                    zone = zone,
-                )
-            state.copy(
-                contentState =
-                    HomeContentState.Content(
-                        meals = updatedMeals,
-                        anomalies = existingAnomalies,
-                    ),
-            )
+        init {
+            observePet()
+            loadDiary(_uiState.value.selectedPeriod)
         }
-    }
 
-    private fun observePet() {
-        viewModelScope.launch {
-            observePetUseCase().collect { pet ->
-                _uiState.update { it.copy(pet = pet) }
+        fun onPeriodSelected(period: DiaryPeriod) {
+            if (_uiState.value.selectedPeriod == period) return
+            _uiState.update { it.copy(selectedPeriod = period) }
+            loadDiary(period)
+        }
+
+        fun onRetry() {
+            loadDiary(_uiState.value.selectedPeriod)
+        }
+
+        fun setStationPaired(isPaired: Boolean) {
+            _uiState.update { it.copy(isStationPaired = isPaired) }
+        }
+
+        fun onMealAdded(
+            newMeal: Meal,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ) {
+            _uiState.update { state ->
+                val existingMeals =
+                    when (val current = state.contentState) {
+                        is HomeContentState.Content -> current.meals
+                        else -> emptyList()
+                    }
+                val existingAnomalies =
+                    when (val current = state.contentState) {
+                        is HomeContentState.Content -> current.anomalies
+                        else -> emptyList()
+                    }
+                val (updatedMeals, _) =
+                    ObserverMealsCalculator.appendMealAndRecalculate(
+                        currentMeals = existingMeals,
+                        newMeal = newMeal,
+                        zone = zone,
+                    )
+                state.copy(
+                    contentState =
+                        HomeContentState.Content(
+                            meals = updatedMeals,
+                            anomalies = existingAnomalies,
+                        ),
+                )
             }
         }
-    }
 
-    private var diaryJob: Job? = null
-
-    private fun loadDiary(period: DiaryPeriod) {
-        diaryJob?.cancel()
-        diaryJob =
+        private fun observePet() {
             viewModelScope.launch {
-                _uiState.update { it.copy(contentState = HomeContentState.Loading) }
-                val newState =
-                    when (val result = getDiaryUseCase(period)) {
-                        is DomainResult.Failure ->
-                            HomeContentState.Error(result.error.toUserMessage())
+                observePetUseCase().collect { pet ->
+                    _uiState.update { it.copy(pet = pet) }
+                }
+            }
+        }
 
-                        is DomainResult.Success -> {
-                            val diary = result.value
-                            if (diary.meals.isEmpty() && diary.anomalies.isEmpty()) {
-                                HomeContentState.Empty
-                            } else {
-                                HomeContentState.Content(
-                                    meals = diary.meals,
-                                    anomalies = diary.anomalies,
-                                )
+        private var diaryJob: Job? = null
+
+        private fun loadDiary(period: DiaryPeriod) {
+            diaryJob?.cancel()
+            diaryJob =
+                viewModelScope.launch {
+                    _uiState.update { it.copy(contentState = HomeContentState.Loading) }
+                    val newState =
+                        when (val result = getDiaryUseCase(period)) {
+                            is DomainResult.Failure ->
+                                HomeContentState.Error(result.error.toUserMessage())
+
+                            is DomainResult.Success -> {
+                                val diary = result.value
+                                if (diary.meals.isEmpty() && diary.anomalies.isEmpty()) {
+                                    HomeContentState.Empty
+                                } else {
+                                    HomeContentState.Content(
+                                        meals = diary.meals,
+                                        anomalies = diary.anomalies,
+                                    )
+                                }
                             }
                         }
-                    }
 
-                _uiState.update { it.copy(contentState = newState) }
-            }
+                    _uiState.update { it.copy(contentState = newState) }
+                }
+        }
     }
-}
