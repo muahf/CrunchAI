@@ -87,6 +87,8 @@ class ScreensUiTest {
                 onRetry = { retries++ },
                 onToggleErrorDetails = {},
                 onOpenHome = {},
+                onNavigateToPet = {},
+                onExportClick = {},
             )
         }
         composeRule.onNodeWithText("Ошибка загрузки дневника").assertExists()
@@ -161,6 +163,7 @@ class ScreensUiTest {
                 onNameChange = {},
                 onSpeciesChange = { _: Species -> },
                 onAgeChange = {},
+                onAgeUnitChange = {},
                 onWeightChange = {},
                 onBodyScoreChange = {},
                 onSave = { retries++ },

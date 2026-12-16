@@ -454,7 +454,6 @@ private fun AnomaliesCard(
                     when (anomaly.type) {
                         AnomalyType.COUGH -> "кашель"
                         AnomalyType.LONG_PAUSE -> "долго не подходил к миске"
-                        else -> "необычный звук"
                     }
                 Text(
                     text = "$dayText · $typeText, ${anomaly.durationSeconds} с",

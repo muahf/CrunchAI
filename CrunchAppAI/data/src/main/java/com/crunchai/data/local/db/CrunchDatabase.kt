@@ -19,6 +19,7 @@ abstract class CrunchDatabase : RoomDatabase() {
     abstract fun soundEventDao(): SoundEventDao
 
     abstract fun petDao(): PetDao
+
     suspend fun clearAccountData() {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             petDao().clearAll()
@@ -27,6 +28,7 @@ abstract class CrunchDatabase : RoomDatabase() {
             soundEventDao().clearAll()
         }
     }
+
     abstract fun diaryCacheDao(): DiaryCacheDao
 
     companion object {
