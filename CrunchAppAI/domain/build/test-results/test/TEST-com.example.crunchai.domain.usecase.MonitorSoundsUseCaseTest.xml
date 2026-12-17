@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.example.crunchai.domain.usecase.MonitorSoundsUseCaseTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-16T18:10:40.715Z" hostname="DESKTOP-029KHI5" time="0.447">
+<testsuite name="com.example.crunchai.domain.usecase.MonitorSoundsUseCaseTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-16T20:15:00.086Z" hostname="DESKTOP-029KHI5" time="0.103">
   <properties/>
-  <testcase name="отбрасывает шум OTHER и низкую уверенность, сохраняет значимые звуки" classname="com.example.crunchai.domain.usecase.MonitorSoundsUseCaseTest" time="0.446"/>
+  <testcase name="отбрасывает шум OTHER и низкую уверенность, сохраняет значимые звуки" classname="com.example.crunchai.domain.usecase.MonitorSoundsUseCaseTest" time="0.103"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
